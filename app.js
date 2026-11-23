@@ -23,22 +23,41 @@
   const { defs: SCENE_DEFS, art: ART } = window.SCENE_ART;
   $("#sceneDefs").innerHTML = `<defs>${SCENE_DEFS}</defs>`;
 
-  // t: objeto · d: [x %, y %, ancho] en escritorio · m: lo mismo en móvil (sin m = solo escritorio)
+  // Tapas de 80 Grados. a: proporción ancho/alto de su imagen · k: cuánto gira (1 = normal)
+  // Cada una tiene en la carpeta modelos-tapas su modelo 3D (.glb) y su imagen (.webp)
+  const TAPAS = {
+    'steak-tartar':    { a: 1.232, k: 1 },
+    'distinto-verano': { a: .770,  k: .6 },
+    'huevo-trufado':   { a: .892,  k: .9 },
+    'croquetas':       { a: 1.412, k: .9 },
+    'carpaccio':       { a: 1,     k: 1 },
+    'falafel':         { a: 1.452, k: .7 },
+    'leche-galletas':  { a: .678,  k: .6 },
+    'puerros':         { a: 1.384, k: .9 },
+    'cordero':         { a: 1.240, k: 1 },
+    'albondigas-mole': { a: .986,  k: .9 },
+    'ensaladilla':     { a: 1.342, k: .55 },
+    'raviolis':        { a: 1.009, k: 1 },
+    'salmorejo':       { a: 1.588, k: 1 },
+    'blanco-limon':    { a: 1.210, k: .7 },
+  };
+
+  // t: tapa (o 'pepper', el grano de pimienta) · d: [x %, y %, ancho] en escritorio · m: lo mismo en móvil (sin m = solo escritorio)
   // r: rotación · z: profundidad (más = más cerca, se mueve más) · b: desenfoque · o: opacidad
   const SCENE = [
-    { t: 'basil',   d: [3, 22, 300],  m: [-1, 35, 150], r: 38,  z: 1.5, b: 7, o: .9 },
-    { t: 'tomato',  d: [96, 88, 240], m: [101, 30, 124], r: 0,  z: 1.5, b: 8, o: .9 },
-    { t: 'pan',     d: [10, 82, 400], m: [22, 96, 250], r: -22, z: 1 },
-    { t: 'oil',     d: [87, 30, 92],  m: [89, 83, 58],  r: 12,  z: .7 },
-    { t: 'tomato',  d: [21, 24, 104], m: [13, 17, 62],  r: -8,  z: .8 },
-    { t: 'tomato',  d: [77, 71, 64],  m: [58, 90, 40],  r: 10,  z: .5 },
-    { t: 'basil',   d: [33, 11, 120], m: [80, 14, 92],  r: -24, z: .55 },
-    { t: 'basil',   d: [66, 13, 84],  r: 28, z: .35, b: 1.2 },
-    { t: 'spoon',   d: [13, 44, 50],  r: 28, z: .6 },
-    { t: 'spatula', d: [90, 61, 54],  r: -20, z: .75 },
-    { t: 'bread',   d: [68, 91, 130], r: -10, z: .55 },
-    { t: 'chili',   d: [81, 11, 130], m: [74, 95, 88],  r: 14,  z: .5 },
-    { t: 'garlic',  d: [35, 92, 66],  r: -12, z: .4 },
+    { t: 'raviolis',        d: [3, 22, 300],  m: [-1, 35, 150], r: 18,  z: 1.5, b: 7, o: .9 },
+    { t: 'salmorejo',       d: [96, 88, 300], m: [101, 30, 150], r: -6, z: 1.5, b: 8, o: .9 },
+    { t: 'steak-tartar',    d: [10, 82, 330], m: [22, 96, 220], r: -10, z: 1 },
+    { t: 'distinto-verano', d: [87, 30, 140], m: [89, 83, 84],  r: 8,   z: .7 },
+    { t: 'huevo-trufado',   d: [21, 24, 128], m: [13, 17, 74],  r: -8,  z: .8 },
+    { t: 'croquetas',       d: [77, 71, 150], r: 6, z: .5 },
+    { t: 'carpaccio',       d: [33, 11, 128], m: [80, 14, 90],  r: -14, z: .55 },
+    { t: 'falafel',         d: [66, 13, 124], r: 8, z: .35, b: 1.2 },
+    { t: 'leche-galletas',  d: [13, 44, 96],  r: 10, z: .6 },
+    { t: 'puerros',         d: [90, 61, 150], r: -8, z: .75 },
+    { t: 'cordero',         d: [68, 91, 150], r: -10, z: .55 },
+    { t: 'albondigas-mole', d: [81, 11, 132], m: [74, 95, 88],  r: 14,  z: .5 },
+    { t: 'ensaladilla',     d: [35, 92, 136], r: -6, z: .4 },
     { t: 'pepper',  d: [27, 62, 12],  m: [31, 21, 8],   z: .9 },
     { t: 'pepper',  d: [73, 45, 9],   m: [88, 66, 7],   z: .6 },
     { t: 'pepper',  d: [43, 7, 8],    z: .4, b: .6 },
@@ -46,6 +65,8 @@
     { t: 'pepper',  d: [17, 68, 7],   z: .3, b: .8 },
     { t: 'pepper',  d: [62, 24, 6],   z: .3, b: 1 },
   ];
+  const V3D = '?v=5';      // cambiar el número al sustituir un modelo, para que los navegadores lo vuelvan a descargar
+  const tapas3d = [];      // las tapas que se dibujan en 3D (las muy desenfocadas se quedan en imagen)
 
   const hero = $('#hero');
   const scene = $('#scene');
@@ -65,7 +86,14 @@
     set('--dur', (6.5 + ((i * 1.7) % 5)).toFixed(1) + 's');
     set('--delay', (-((i * 1.3) % 7)).toFixed(1) + 's');
     set('--i', i);
-    el.innerHTML = `<div class="obj__float"><div class="obj__art">${ART[o.t]}</div></div>`;
+    const tapa = TAPAS[o.t];
+    if (tapa) {
+      el.innerHTML = `<div class="obj__float"><div class="obj__art obj__art--tapa" style="aspect-ratio:${tapa.a}">`
+        + `<img src="modelos-tapas/${o.t}.webp${V3D}" alt="" decoding="async" draggable="false"><canvas></canvas></div></div>`;
+      if (!(o.b >= 5)) tapas3d.push({ slug: o.t, caja: $('.obj__art', el), canvas: $('canvas', el), giro: tapa.k, fase: i * 1.9 });
+    } else {
+      el.innerHTML = `<div class="obj__float"><div class="obj__art">${ART[o.t]}</div></div>`;
+    }
     scene.append(el);
   });
 
@@ -94,6 +122,25 @@
         ticking = false;
       });
     }, { passive: true });
+  }
+
+  // Tapas en 3D: se descargan cuando la página ya está pintada. Mientras tanto (y si algo falla) se ven sus imágenes.
+  // No se cargan si el usuario pide menos movimiento o ahorro de datos, ni con ?sin3d en la dirección.
+  const ahorro = navigator.connection && navigator.connection.saveData;
+  if (!reduceMotion && !ahorro && !/[?&]sin3d\b/.test(location.search) && tapas3d.length) {
+    const aviso = $('#load3d');
+    let visible = 0;
+    const alProgresar = (hechos, total) => {
+      if (hechos >= total) { clearTimeout(visible); aviso.classList.remove('is-on'); setTimeout(() => { aviso.hidden = true; }, 400); }
+    };
+    const arrancar = () => {
+      visible = setTimeout(() => { aviso.hidden = false; requestAnimationFrame(() => aviso.classList.add('is-on')); }, 350);
+      import('./tapas3d.js' + V3D)
+        .then((m) => m.iniciar({ items: tapas3d, hero, version: V3D, alProgresar }))
+        .catch(() => alProgresar(1, 1));
+    };
+    if (document.readyState === 'complete') arrancar();
+    else window.addEventListener('load', arrancar, { once: true });
   }
 
   /* ==========================================================

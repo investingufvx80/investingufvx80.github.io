@@ -191,6 +191,28 @@ img, svg { display: block; }
   animation-delay: calc(var(--i) * 60ms + 250ms);
 }
 .obj__art svg { width: 100%; height: auto; overflow: visible; }
+/* Tapas: la imagen ocupa la caja; el lienzo 3D la sustituye cuando el modelo está listo */
+.obj__art--tapa { position: relative; }
+.obj__art--tapa img { display: block; width: 100%; height: 100%; user-select: none; }
+.obj__art--tapa canvas { position: absolute; left: -14%; top: -14%; width: 128%; height: 128%; visibility: hidden; }
+.obj__art--tapa.is-3d img { visibility: hidden; }
+.obj__art--tapa.is-3d canvas { visibility: visible; }
+/* Aviso mientras se descargan los modelos */
+.load3d {
+  position: absolute; z-index: 2; left: 50%; bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 8px; margin: 0; padding: 7px 14px 7px 11px;
+  transform: translate(-50%, 6px); opacity: 0; transition: opacity .3s, transform .3s;
+  border-radius: 999px; background: rgba(255, 255, 255, .86); box-shadow: 0 1px 0 rgba(16, 41, 77, .06), 0 6px 18px -8px rgba(16, 41, 77, .25);
+  font-size: 12px; font-weight: 600; color: var(--ink-2); white-space: nowrap; pointer-events: none;
+}
+.load3d[hidden] { display: none; }
+.load3d.is-on { opacity: 1; transform: translate(-50%, 0); }
+.load3d__spin {
+  width: 12px; height: 12px; border-radius: 50%;
+  border: 2px solid var(--rose-2); border-top-color: var(--coral);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 @keyframes drop { from { opacity: 0; transform: scale(.6) translateY(30%); } to { opacity: var(--o, 1); transform: none; } }
 @keyframes float {
   from { transform: translate3d(0, calc(var(--fy) * -1), 0) rotate(calc(var(--rot) - var(--fr))); }

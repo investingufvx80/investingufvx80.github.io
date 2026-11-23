@@ -15,6 +15,8 @@ const types = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.glb': 'model/gltf-binary',
+  '.wasm': 'application/wasm',
   '.avif': 'image/avif',
   '.ico': 'image/x-icon',
 };
