@@ -3,6 +3,7 @@
 Web estática: no hay nada que compilar.
 
 - Web: https://investingufvx80.github.io (QR en `qr/`) · panel: https://investingufvx80.github.io/admin.html
+- Acceso al panel: una sola cuenta, la de Investing UFV. El registro de cuentas nuevas está desactivado en Supabase (Authentication → Sign In / Providers → «Allow new users to sign up»). Para dar acceso a otra persona: actívalo un momento o usa **Add user**, y añade su email a `public.admins`.
 - Código: repositorio `investingufvx80/investingufvx80.github.io` de la organización de GitHub `investingufvx80`, publicado con GitHub Pages desde `main`. Al subir cambios a `main`, la web se actualiza sola en uno o dos minutos.
 
 | Archivo | Qué es |
