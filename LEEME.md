@@ -2,6 +2,9 @@
 
 Web estática: no hay nada que compilar.
 
+- Web: https://investingufvx80.github.io (QR en `qr/`) · panel: https://investingufvx80.github.io/admin.html
+- Código: repositorio `investingufvx80/investingufvx80.github.io` de la organización de GitHub `investingufvx80`, publicado con GitHub Pages desde `main`. Al subir cambios a `main`, la web se actualiza sola en uno o dos minutos.
+
 | Archivo | Qué es |
 |---|---|
 | `index.html`, `styles.css`, `app.js`, `art.js` | Landing y formulario |
