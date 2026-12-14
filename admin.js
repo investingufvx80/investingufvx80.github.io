@@ -5,7 +5,7 @@
 
   const $ = (s, r = document) => r.querySelector(s);
   const cfg = window.CONCURSO_CONFIG || {};
-  const DEMO = !(cfg.supabaseUrl && cfg.supabaseAnonKey);
+  const DEMO = !(cfg.supabaseUrl && cfg.supabaseAnonKey) || new URLSearchParams(location.search).has('demo');
   const sb = !DEMO && window.supabase ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
   const BUCKET = cfg.bucket || 'candidaturas';
 
@@ -24,6 +24,14 @@
 
   const ESTADOS = { recibida: 'Recibida', finalista: 'Finalista', ganadora: 'Ganadora', lista_espera: 'Lista de espera', descartada: 'Descartada' };
   const EN_PLAZA = ['recibida', 'finalista', 'ganadora'];
+  // Rúbrica de la fase de selección (la misma que se explica en la web)
+  const CRITERIOS = [
+    ['viabilidad', 'Viabilidad', 'Menos es más: coste contenido y elaboración sencilla.'],
+    ['creatividad', 'Creatividad', 'Idea propia, algo que sorprenda en el primer bocado.'],
+    ['presentacion', 'Presentación', 'Cómo entra por los ojos: emplatado, color y la foto.'],
+  ];
+  const notaEval = (e) => (e.viabilidad + e.creatividad + e.presentacion) / 3;
+  const fmtNota = (n) => n.toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const fecha = (iso) => new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
   /* ==========================================================
@@ -47,22 +55,51 @@
       pareja: n % 2 ? null : { nombre: 'Compañera', apellidos: 'de ejemplo ' + n, email: `pareja${n}@example.com`, curso, grupo: 'A' },
     });
     let rows = [
-      ej(1, 'finalista', 'Croqueta líquida de cocido', 'El cocido del domingo, en un bocado.', 'Gastronomía', '3.º', '#c98a4b', '#ef544e', true),
+      ej(1, 'recibida', 'Croqueta líquida de cocido', 'El cocido del domingo, en un bocado.', 'Gastronomía', '3.º', '#c98a4b', '#ef544e', true),
       ej(2, 'recibida', 'Tartar de tomate y albahaca', 'Fresco, rojo y sin horno.', 'ADE', '2.º', '#ef544e', '#3e8e45', false),
       ej(3, 'recibida', 'Mini bao de rabo de toro', 'Guiso de siempre en pan al vapor.', 'Derecho', '4.º', '#7a4a2a', '#f3e3bd', true),
-      ej(4, 'finalista', 'Gilda templada', 'La gilda, pasada por la plancha.', 'Marketing', '1.º', '#6c9a3a', '#c8362e', false),
+      ej(4, 'recibida', 'Gilda templada', 'La gilda, pasada por la plancha.', 'Marketing', '1.º', '#6c9a3a', '#c8362e', false),
       ej(5, 'descartada', 'Tosta de sardina ahumada', 'Mar, humo y pan de masa madre.', 'Periodismo', '2.º', '#8d939b', '#d7a163', false),
       ej(6, 'lista_espera', 'Torrija salada de queso', 'Postre de abuela convertido en miniplato.', 'Medicina', '5.º', '#e6c15a', '#fff', true),
+      ...[['Ceviche de melón', '#f0a35e', '#3e8e45'], ['Taco de pulpo a la brasa', '#8c3b2e', '#f3e3bd'], ['Coca de escalivada', '#c8362e', '#6c9a3a'],
+        ['Brioche de calamar', '#e6c15a', '#1b1b1b'], ['Arroz meloso de setas', '#9a7448', '#f1eee8'], ['Cremoso de chocolate y aceite', '#4a2a1a', '#c9b03b'],
+        ['Steak tartar en hoja de shiso', '#a8322d', '#3e8e45'], ['Flan de queso de cabra', '#f3d27a', '#7a4a2a']]
+        .map(([plato, a, b], i) => ej(7 + i, 'recibida', plato, 'Plato de ejemplo.', ['ADE', 'Derecho', 'Gastronomía', 'Biotecnología'][i % 4], `${1 + (i % 4)}.º`, a, b, i % 3 === 0)),
     ];
+    const YO = 'modo demostración';
+    let evals = [
+      [1, 'jurado@80grados.es', 8, 9, 8, 'Muy buena idea, fácil de servir.'], [1, YO, 7, 9, 9, ''],
+      [2, 'jurado@80grados.es', 9, 6, 7, ''], [3, 'jurado@80grados.es', 6, 8, 9, 'El bao encarece el plato.'],
+      [4, 'jurado@80grados.es', 9, 7, 6, ''],
+      [7, 'jurado@80grados.es', 8, 8, 7, ''], [8, 'jurado@80grados.es', 6, 7, 6, ''], [9, 'jurado@80grados.es', 9, 8, 8, 'Muy viable.'],
+      [10, 'jurado@80grados.es', 5, 6, 7, ''], [11, 'jurado@80grados.es', 7, 6, 5, ''], [12, 'jurado@80grados.es', 6, 9, 8, ''],
+      [13, 'jurado@80grados.es', 4, 8, 9, 'Caro de hacer.'],
+    ].map(([n, evaluador, viabilidad, creatividad, presentacion, comentario]) => ({ candidatura_id: 'ejemplo-' + n, evaluador, viabilidad, creatividad, presentacion, comentario, actualizado: new Date().toISOString() }));
+    // Mismo cálculo que recalcular_finalistas() en la base de datos
+    function recalc() {
+      const max = 8;
+      const nota = (id) => { const es = evals.filter((e) => e.candidatura_id === id); return es.length ? es.reduce((a, e) => a + notaEval(e), 0) / es.length : null; };
+      const eleg = rows.filter((r) => EN_PLAZA.includes(r.estado));
+      const fijos = eleg.filter((r) => r.estado === 'ganadora' || r.fijado === 'dentro').map((r) => r.id);
+      const auto = eleg.filter((r) => r.estado !== 'ganadora' && !r.fijado && nota(r.id) != null)
+        .sort((a, b) => nota(b.id) - nota(a.id) || a.numero - b.numero).slice(0, Math.max(0, max - fijos.length)).map((r) => r.id);
+      const dentro = new Set([...fijos, ...auto]);
+      rows = rows.map((r) => (r.estado === 'recibida' || r.estado === 'finalista' ? { ...r, estado: dentro.has(r.id) ? 'finalista' : 'recibida' } : r));
+    }
+    recalc();
     return {
       demo: true,
-      async session() { return { email: 'modo demostración' }; },
+      async session() { return { email: YO }; },
       async login() { return {}; },
       async logout() {},
       async settings() { return { max_plazas: 80, max_finalistas: 8 }; },
       async list() { return rows; },
       async emails() { return [{ candidatura_id: 'ejemplo-1', tipo: 'confirmacion', asunto: 'Hemos recibido tu plato', estado: 'enviado', creado: rows[0].creado }]; },
-      async update(id, patch) { rows = rows.map((r) => (r.id === id ? { ...r, ...patch } : r)); return rows.find((r) => r.id === id); },
+      async update(id, patch) { rows = rows.map((r) => (r.id === id ? { ...r, ...patch } : r)); recalc(); return rows.find((r) => r.id === id); },
+      async updateMany(ids, patch) { rows = rows.map((r) => (ids.includes(r.id) ? { ...r, ...patch } : r)); recalc(); },
+      async evals() { return evals; },
+      async saveEval(e) { evals = [...evals.filter((x) => !(x.candidatura_id === e.candidatura_id && x.evaluador === YO)), { ...e, evaluador: YO, actualizado: new Date().toISOString() }]; recalc(); },
+      async deleteEval(id) { evals = evals.filter((x) => !(x.candidatura_id === id && x.evaluador === YO)); recalc(); },
       async urls(paths) { return Object.fromEntries(paths.map((p) => [p, p])); },
       async send() { return { demo: true }; },
     };
@@ -88,6 +125,13 @@
       async list() { return must(await sb.from('candidaturas').select('*').order('numero', { ascending: true })); },
       async emails() { return must(await sb.from('emails').select('*').order('creado', { ascending: false })); },
       async update(id, patch) { return must(await sb.from('candidaturas').update(patch).eq('id', id).select().single()); },
+      async updateMany(ids, patch) { must(await sb.from('candidaturas').update(patch).in('id', ids)); },
+      async evals() { return must(await sb.from('evaluaciones').select('*')); },
+      // Cada organizador solo puede escribir su propia evaluación (lo comprueba la base de datos)
+      async saveEval(e) {
+        must(await sb.from('evaluaciones').upsert({ ...e, evaluador: state.me, actualizado: new Date().toISOString() }, { onConflict: 'candidatura_id,evaluador' }));
+      },
+      async deleteEval(id) { must(await sb.from('evaluaciones').delete().eq('candidatura_id', id).eq('evaluador', state.me)); },
       // Los archivos son privados: se piden enlaces temporales (1 hora)
       async urls(paths) {
         if (!paths.length) return {};
@@ -111,7 +155,7 @@
   /* ==========================================================
      ESTADO Y ARRANQUE
      ========================================================== */
-  const state = { rows: [], emails: [], settings: { max_plazas: 80, max_finalistas: 8 }, urls: {}, filter: 'activas', q: '', open: null };
+  const state = { rows: [], emails: [], evals: [], me: '', settings: { max_plazas: 80, max_finalistas: 8 }, urls: {}, filter: 'activas', sort: 'numero', q: '', open: null };
 
   const toastEl = $('#toast');
   let toastTimer = 0;
@@ -127,6 +171,7 @@
     if (!me) { showLogin(''); return; }
     $('#login').hidden = true; $('#app').hidden = false;
     $('#who').textContent = me.email;
+    state.me = String(me.email || '').toLowerCase();
     $('#demoBanner').hidden = !api.demo;
     await reload();
   }
@@ -147,10 +192,12 @@
 
   async function reload() {
     try {
-      const [rows, emails, settings] = await Promise.all([api.list(), api.emails(), api.settings()]);
-      state.rows = rows; state.emails = emails; state.settings = settings;
+      const [rows, emails, settings, evals] = await Promise.all([api.list(), api.emails(), api.settings(), api.evals()]);
+      state.rows = rows; state.emails = emails; state.settings = settings; state.evals = evals;
+      calcNotas();
       state.urls = { ...state.urls, ...(await api.urls(rows.map((r) => r.foto).filter((p) => !state.urls[p]))) };
       render();
+      if (state.open) openDetail(state.open, true);
     } catch {
       $('#list').replaceChildren();
       const empty = $('#empty'); empty.textContent = 'No se han podido cargar las candidaturas. Recarga la página.'; empty.hidden = false;
@@ -158,10 +205,28 @@
   }
 
   /* ==========================================================
+     NOTAS Y PUESTOS
+     ========================================================== */
+  // r._nota (media de todos los evaluadores), r._evals, r._mia, r._puesto (entre las que tienen plaza)
+  function calcNotas() {
+    state.rows.forEach((r) => {
+      const es = state.evals.filter((e) => e.candidatura_id === r.id);
+      r._evals = es;
+      r._nota = es.length ? es.reduce((a, e) => a + notaEval(e), 0) / es.length : null;
+      r._mia = es.find((e) => e.evaluador === state.me) || null;
+      r._puesto = null;
+    });
+    state.rows.filter((r) => EN_PLAZA.includes(r.estado) && r._nota != null)
+      .sort((a, b) => b._nota - a._nota || a.numero - b.numero)
+      .forEach((r, i) => { r._puesto = i + 1; });
+  }
+
+  /* ==========================================================
      LISTA
      ========================================================== */
   const FILTERS = [
     ['activas', 'Activas', (r) => EN_PLAZA.includes(r.estado)],
+    ['por_evaluar', 'Sin tu nota', (r) => EN_PLAZA.includes(r.estado) && !r._mia],
     ['finalista', 'Finalistas', (r) => r.estado === 'finalista' || r.estado === 'ganadora'],
     ['lista_espera', 'Lista de espera', (r) => r.estado === 'lista_espera'],
     ['descartada', 'Descartadas', (r) => r.estado === 'descartada'],
@@ -192,6 +257,11 @@
 
     const fn = FILTERS.find((f) => f[0] === state.filter)[2];
     const rows = state.rows.filter((r) => fn(r) && matches(r));
+    if (state.sort === 'nota') rows.sort((a, b) => (b._nota ?? -1) - (a._nota ?? -1) || a.numero - b.numero);
+    const pendientes = state.rows.filter((r) => r.estado === 'finalista' && !r.fijado).length;
+    const fixBtn = $('#fixBtn');
+    fixBtn.hidden = !pendientes;
+    if (!fixBtn.dataset.armed) fixBtn.textContent = `Fijar los ${pendientes} finalistas`;
     $('#list').replaceChildren(...rows.map(rowEl));
     const empty = $('#empty');
     empty.hidden = rows.length > 0;
@@ -210,39 +280,70 @@
         h('span', { class: 'row__num' }, 'n.º ' + r.numero),
         h('span', { class: 'row__dish' }, h('strong', null, r.plato), h('span', null, quienes(r))),
         h('span', { class: 'row__who' }, r.grado, h('span', null, r.curso + ' · ' + fecha(r.creado))),
+        h('span', { class: 'row__score' + (r._nota == null ? ' is-empty' : '') },
+          r._nota == null ? '–' : fmtNota(r._nota),
+          h('small', null, r._nota == null ? 'sin nota' : `${r._evals.length} ${r._evals.length === 1 ? 'nota' : 'notas'}${r._mia ? '' : ' · falta la tuya'}`)),
         h('span', { class: 'row__tags' },
           r.modalidad === 'pareja' && h('span', { class: 'pill pill--pareja' }, 'Pareja'),
           r.video && h('span', { class: 'pill pill--video' }, 'Vídeo'),
-          r.estado !== 'recibida' && h('span', { class: 'pill pill--' + r.estado }, ESTADOS[r.estado]))),
+          r.estado !== 'recibida' && h('span', { class: 'pill pill--' + r.estado }, ESTADOS[r.estado]),
+          r.fijado === 'dentro' && EN_PLAZA.includes(r.estado) && h('span', { class: 'pill pill--fijado', title: 'Finalista elegido a mano' }, 'A mano'),
+          r.fijado === 'fuera' && EN_PLAZA.includes(r.estado) && h('span', { class: 'pill pill--fuera', title: 'Quitado de la final a mano' }, 'Fuera'))),
       h('button', {
         class: 'row__star', type: 'button', 'aria-pressed': String(isFinal),
         'aria-label': isFinal ? 'Quitar de finalistas' : 'Marcar como finalista',
         title: isFinal ? 'Quitar de finalistas' : 'Marcar como finalista',
         disabled: !EN_PLAZA.includes(r.estado) || r.estado === 'ganadora',
-        onclick: () => toggleFinalist(r),
+        onclick: () => (isFinal ? setFijado(r, 'fuera') : setFijado(r, 'dentro')),
       }, isFinal ? '★' : '☆'));
   }
 
   $('#search').addEventListener('input', (e) => { state.q = e.target.value.trim().toLowerCase(); render(); });
+  $('#sort').addEventListener('change', (e) => { state.sort = e.target.value; render(); });
 
   /* ==========================================================
      CAMBIOS DE ESTADO
      ========================================================== */
-  async function setEstado(r, estado, msg) {
-    try {
-      const updated = await api.update(r.id, { estado });
-      state.rows = state.rows.map((x) => (x.id === r.id ? updated : x));
-      render();
-      if (state.open === r.id) openDetail(r.id);
-      if (msg) toast(msg);
-    } catch { toast('No se ha podido guardar el cambio.'); }
+  // Cualquier cambio vuelve a leer la lista: la base de datos recalcula sola los finalistas
+  const finalIds = () => new Set(state.rows.filter((x) => x.estado === 'finalista' || x.estado === 'ganadora').map((x) => x.id));
+  function cambios(antes) {
+    const despues = finalIds();
+    const entran = state.rows.filter((x) => despues.has(x.id) && !antes.has(x.id)).map((x) => `«${x.plato}»`);
+    const salen = state.rows.filter((x) => antes.has(x.id) && !despues.has(x.id)).map((x) => `«${x.plato}»`);
+    return [entran.length && `Entra en la final: ${entran.join(', ')}.`, salen.length && `Sale de la final: ${salen.join(', ')}.`].filter(Boolean).join(' ');
+  }
+  async function guardar(fn, msg) {
+    const antes = finalIds();
+    try { await fn(); } catch { toast('No se ha podido guardar el cambio.'); return false; }
+    await reload();
+    toast([msg, cambios(antes)].filter(Boolean).join(' '));
+    return true;
+  }
+  const setEstado = (r, estado, msg) => guardar(() => api.update(r.id, { estado }), msg);
+
+  // fijado: 'dentro' (finalista sí o sí), 'fuera' (nunca) o null (según la nota)
+  function setFijado(r, fijado) {
+    const fijos = state.rows.filter((x) => x.id !== r.id && ((x.fijado === 'dentro' && EN_PLAZA.includes(x.estado)) || x.estado === 'ganadora')).length;
+    if (fijado === 'dentro' && fijos >= state.settings.max_finalistas) {
+      return toast(`Ya hay ${state.settings.max_finalistas} finalistas elegidos a mano. Quita uno antes de añadir otro.`);
+    }
+    const msg = fijado === 'dentro' ? 'Elegido a mano como finalista.' : fijado === 'fuera' ? 'Quitado de la final a mano.' : 'Vuelve a contar solo su nota.';
+    return guardar(() => api.update(r.id, { fijado }), msg);
   }
 
-  function toggleFinalist(r) {
-    if (r.estado === 'finalista') return setEstado(r, 'recibida', 'Quitado de finalistas.');
-    if (finalistas() >= state.settings.max_finalistas) return toast(`Ya hay ${state.settings.max_finalistas} finalistas. Quita uno antes de añadir otro.`);
-    return setEstado(r, 'finalista', `Finalista ${finalistas() + 1} de ${state.settings.max_finalistas}.`);
-  }
+  // Deja fijos los finalistas actuales para que nuevas notas ya no los cambien
+  const fixBtn = $('#fixBtn');
+  fixBtn.addEventListener('click', () => {
+    const ids = state.rows.filter((r) => r.estado === 'finalista' && !r.fijado).map((r) => r.id);
+    if (!ids.length) return;
+    if (!fixBtn.dataset.armed) {
+      fixBtn.dataset.armed = '1'; fixBtn.textContent = '¿Seguro? Pulsa otra vez';
+      setTimeout(() => { delete fixBtn.dataset.armed; render(); }, 4000);
+      return;
+    }
+    delete fixBtn.dataset.armed;
+    guardar(() => api.updateMany(ids, { fijado: 'dentro' }), `Fijados ${ids.length} finalistas: las notas nuevas ya no los cambian.`);
+  });
 
   /* ==========================================================
      FICHA
@@ -252,7 +353,7 @@
   document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeAll(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
 
-  async function openDetail(id) {
+  async function openDetail(id, keepScroll) {
     const r = state.rows.find((x) => x.id === id);
     if (!r) return;
     state.open = id;
@@ -271,7 +372,8 @@
     } }, 'Descartar');
 
     const actions = [];
-    if (r.estado === 'recibida' || isFinal) actions.push(h('button', { class: 'btn btn--sm ' + (isFinal ? 'btn--ghost' : 'btn--primary'), type: 'button', onclick: () => toggleFinalist(r) }, isFinal ? 'Quitar de finalistas' : 'Marcar como finalista'));
+    if (r.estado === 'recibida' || isFinal) actions.push(h('button', { class: 'btn btn--sm ' + (isFinal ? 'btn--ghost' : 'btn--primary'), type: 'button', onclick: () => setFijado(r, isFinal ? 'fuera' : 'dentro') }, isFinal ? 'Quitar de finalistas' : 'Hacer finalista'));
+    if (r.fijado && EN_PLAZA.includes(r.estado) && r.estado !== 'ganadora') actions.push(h('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: () => setFijado(r, null) }, 'Volver a automático'));
     if (isFinal && !state.rows.some((x) => x.estado === 'ganadora')) actions.push(h('button', { class: 'btn btn--sm btn--primary', type: 'button', onclick: () => setEstado(r, 'ganadora', 'Marcada como ganadora.') }, 'Marcar como ganadora'));
     if (r.estado === 'ganadora') actions.push(h('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: () => setEstado(r, 'finalista', 'Vuelve a finalista.') }, 'Quitar ganadora'));
     if (r.estado === 'lista_espera' || r.estado === 'descartada') {
@@ -282,6 +384,16 @@
       r.estado === 'descartada' ? 'Recuperar' : 'Dar plaza'));
     }
     if (r.estado !== 'descartada') actions.push(discardBtn);
+
+    // Situación respecto a la final
+    const max = state.settings.max_finalistas;
+    const situacion = !EN_PLAZA.includes(r.estado) ? null
+      : r.estado === 'ganadora' ? 'Ganadora del concurso.'
+      : r.fijado === 'dentro' ? 'Finalista elegido a mano: entra en la final tenga la nota que tenga.'
+      : r.fijado === 'fuera' ? 'Quitado de la final a mano: no entra aunque tenga buena nota.'
+      : isFinal ? `Finalista automático: es el n.º ${r._puesto} por nota. Entran los ${max} mejores.`
+      : r._nota != null ? `Puesto ${r._puesto} por nota. Entran los ${max} mejores.`
+      : 'Todavía no tiene nota. Cuando la tenga, entra en el cálculo de finalistas.';
 
     const notes = h('textarea', { id: 'dNotes', placeholder: 'Solo las ven los organizadores.' });
     notes.value = r.notas || '';
@@ -296,7 +408,12 @@
           h('h2', { id: 'dTitle' }, r.plato),
           h('p', null, h('span', { class: 'pill pill--' + r.estado }, ESTADOS[r.estado]), `n.º ${r.numero} · ${fecha(r.creado)}`)),
         h('button', { class: 'icon-btn', type: 'button', 'data-close': true, 'aria-label': 'Cerrar' }, '×')),
-      sec(null, h('div', { class: 'd-actions' }, ...actions)),
+      sec(null,
+        h('div', { class: 'd-score' },
+          h('strong', null, r._nota == null ? '–' : fmtNota(r._nota)),
+          h('span', null, r._nota == null ? 'Sin nota' : `Nota media · ${r._evals.length} ${r._evals.length === 1 ? 'evaluación' : 'evaluaciones'}`),
+          situacion && h('p', null, situacion)),
+        h('div', { class: 'd-actions' }, ...actions)),
       sec(null, h('div', { class: 'd-gallery' }, ...[r.foto, ...(r.fotos || [])].map((p) => h('a', { href: state.urls[p] || '#', target: '_blank', rel: 'noopener' }, h('img', { src: state.urls[p] || '', alt: 'Foto del plato' }))))),
       r.video && sec('Vídeo', api.demo ? h('p', { class: 'hint' }, 'En el panel real aquí se reproduce el vídeo del participante.') : h('video', { src: state.urls[r.video] || '', controls: true, preload: 'metadata' })),
       sec(null, h('p', { class: 'd-lead' }, r.resumen)),
@@ -304,6 +421,7 @@
       sec('Ingredientes', h('table', { class: 'd-ings' }, h('tbody', null, ...(r.ingredientes || []).map((i) => h('tr', null, h('td', null, i.n), h('td', null, `${i.q || ''} ${i.u || ''}`.trim())))))),
       sec('Elaboración', h('p', null, r.elaboracion)),
       sec('Alérgenos', (r.alergenos || []).length ? h('div', { class: 'd-chips' }, ...r.alergenos.map((a) => h('span', { class: 'pill' }, a))) : h('p', { class: 'hint' }, 'No ha marcado ninguno.')),
+      EN_PLAZA.includes(r.estado) && evalSection(r),
       sec(r.modalidad === 'pareja' ? 'Participante que inscribe' : 'Participante', h('dl', { class: 'd-facts' },
         h('dt', null, 'Modalidad'), h('dd', null, r.modalidad === 'pareja' ? 'En pareja' : 'Individual'),
         h('dt', null, 'Nombre'), h('dd', null, `${r.nombre} ${r.apellidos}`),
@@ -321,14 +439,60 @@
         : h('p', { class: 'hint' }, 'Todavía no se le ha enviado ningún email.')),
     );
     drawer.hidden = false;
-    $('.drawer__panel', drawer).scrollTop = 0;
+    if (!keepScroll) $('.drawer__panel', drawer).scrollTop = 0;
+  }
+
+  /* ==========================================================
+     EVALUACIÓN (rúbrica de selección, del 1 al 10)
+     ========================================================== */
+  function evalSection(r) {
+    const mia = r._mia || {};
+    const vals = Object.fromEntries(CRITERIOS.map(([k]) => [k, mia[k] || null]));
+    const media = h('strong', { class: 'ev-total__n' });
+    const saveBtn = h('button', { class: 'btn btn--primary btn--sm', type: 'button' }, r._mia ? 'Guardar cambios' : 'Guardar mi nota');
+    const comment = h('textarea', { id: 'evComment', rows: 2, placeholder: 'Opcional. Lo ven el resto de organizadores.' });
+    comment.value = mia.comentario || '';
+    const pinta = () => {
+      const ok = CRITERIOS.every(([k]) => vals[k]);
+      media.textContent = ok ? fmtNota((vals.viabilidad + vals.creatividad + vals.presentacion) / 3) : '–';
+      saveBtn.disabled = !ok;
+    };
+    const escalas = CRITERIOS.map(([k, label, desc]) => h('fieldset', { class: 'ev-crit' },
+      h('legend', null, h('strong', null, label), h('span', null, desc)),
+      h('div', { class: 'ev-scale' }, ...Array.from({ length: 10 }, (_, i) => {
+        const n = i + 1;
+        const input = h('input', { type: 'radio', name: 'ev_' + k, value: String(n), 'aria-label': `${label}: ${n}`, checked: vals[k] === n });
+        input.addEventListener('change', () => { vals[k] = n; pinta(); });
+        return h('label', null, input, h('span', null, String(n)));
+      }))));
+    saveBtn.addEventListener('click', async () => {
+      saveBtn.disabled = true;
+      const ok = await guardar(() => api.saveEval({ candidatura_id: r.id, ...vals, comentario: comment.value.trim() }), 'Nota guardada.');
+      if (!ok) saveBtn.disabled = false;
+    });
+    const borrar = r._mia && h('button', { class: 'link-btn', type: 'button', onclick: () => guardar(() => api.deleteEval(r.id), 'Tu nota se ha borrado.') }, 'Borrar mi nota');
+    pinta();
+
+    const otras = r._evals.filter((e) => e.evaluador !== state.me);
+    return h('section', { class: 'd-sec d-eval' },
+      h('h3', null, r._mia ? 'Tu evaluación' : 'Evalúa este plato'),
+      h('p', { class: 'hint' }, 'Del 1 (muy flojo) al 10 (excelente). La nota es la media de los tres criterios.'),
+      ...escalas,
+      h('div', { class: 'field' }, h('label', { for: 'evComment' }, 'Comentario'), comment),
+      h('div', { class: 'ev-total' }, h('span', null, 'Tu nota'), media, h('div', { class: 'ev-total__act' }, borrar, saveBtn)),
+      otras.length > 0 && h('div', { class: 'ev-others' },
+        h('h3', null, 'Notas del resto de organizadores'),
+        h('ul', null, ...otras.map((e) => h('li', null,
+          h('div', null, h('strong', null, e.evaluador), h('span', null, CRITERIOS.map(([k, label]) => `${label} ${e[k]}`).join(' · '))),
+          h('b', null, fmtNota(notaEval(e))),
+          e.comentario && h('p', null, e.comentario))))));
   }
 
   /* ==========================================================
      EXPORTAR
      ========================================================== */
   $('#exportBtn').addEventListener('click', () => {
-    const cols = ['numero', 'estado', 'creado', 'modalidad', 'nombre', 'apellidos', 'email', 'telefono', 'grado', 'curso',
+    const cols = ['numero', 'estado', 'nota', 'evaluaciones', 'eleccion_final', 'creado', 'modalidad', 'nombre', 'apellidos', 'email', 'telefono', 'grado', 'curso',
       'pareja_nombre', 'pareja_apellidos', 'pareja_email', 'pareja_curso', 'pareja_grupo', 'plato', 'resumen', 'concepto', 'ingredientes', 'elaboracion', 'alergenos', 'video', 'notas'];
     const cell = (r, c) => {
       let v = c.startsWith('pareja_') ? (r.pareja || {})[c.slice(7)] : r[c];
@@ -336,6 +500,9 @@
       else if (c === 'alergenos') v = (v || []).join('; ');
       else if (c === 'video') v = v ? 'sí' : 'no';
       else if (c === 'estado') v = ESTADOS[v] || v;
+      else if (c === 'nota') v = r._nota == null ? '' : fmtNota(r._nota);
+      else if (c === 'evaluaciones') v = r._evals.length;
+      else if (c === 'eleccion_final') v = r.fijado === 'dentro' ? 'a mano: dentro' : r.fijado === 'fuera' ? 'a mano: fuera' : 'automática';
       v = String(v == null ? '' : v);
       if (/^[=+\-@]/.test(v)) v = "'" + v; // evita que Excel lo interprete como fórmula
       return '"' + v.replace(/"/g, '""') + '"';
@@ -379,7 +546,8 @@
     mError.hidden = true;
     mSend.disabled = !to.length;
     mSend.textContent = to.length ? `Enviar a ${personasTxt(people(to))}` : 'Nadie en este grupo';
-    $('#mPreview').replaceChildren(...(to.length
+    const autos = mAudience.value === 'finalistas' ? to.filter((r) => r.estado === 'finalista' && !r.fijado).length : 0;
+    $('#mPreview').replaceChildren(...(autos ? [h('p', { class: 'warn' }, `Ojo: ${autos} de estos finalistas son automáticos y pueden cambiar si llegan notas nuevas. Antes de avisarles, pulsa «Fijar los ${autos} finalistas» en la lista.`)] : []), ...(to.length
       ? [h('strong', null, `Así lo recibirá ${to[0].nombre} ${to[0].apellidos}`), h('pre', null, fill(mSubject.value, to[0]) + '\n\n' + fill(mBody.value, to[0]))]
       : ['No hay nadie en este grupo todavía.']));
   }

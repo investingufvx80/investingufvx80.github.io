@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=4">
-  <link rel="stylesheet" href="admin.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="admin.css?v=6">
 </head>
 <body class="admin">
 
@@ -45,7 +45,12 @@
   <section class="tools">
     <input class="tools__search" id="search" type="search" placeholder="Buscar por plato, nombre, email o grado" aria-label="Buscar candidaturas">
     <div class="tools__filters" id="filters" role="group" aria-label="Filtrar por estado"></div>
+    <select class="tools__sort" id="sort" aria-label="Ordenar">
+      <option value="numero">Por orden de llegada</option>
+      <option value="nota">Por nota (mejores primero)</option>
+    </select>
     <div class="tools__actions">
+      <button class="btn btn--ghost btn--sm" id="fixBtn" type="button" title="Las notas nuevas ya no cambiarán estos finalistas" hidden>Fijar finalistas</button>
       <button class="btn btn--ghost btn--sm" id="exportBtn" type="button">Exportar CSV</button>
       <button class="btn btn--primary btn--sm" id="mailBtn" type="button">Enviar email</button>
     </div>
@@ -94,6 +99,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=4"></script>
-<script src="admin.js?v=5"></script>
+<script src="admin.js?v=6"></script>
 </body>
 </html>

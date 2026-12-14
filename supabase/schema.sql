@@ -264,6 +264,106 @@ create policy "organizadores ven los archivos" on storage.objects
   for select to authenticated using (bucket_id = 'candidaturas' and public.es_admin());
 
 -- ==========================================================
+-- Evaluación de la fase de selección y finalistas automáticos
+-- Cada organizador puntúa cada plato del 1 al 10 en viabilidad, creatividad y presentación.
+-- Nota del plato = media de los tres criterios, promediada entre todos los que lo han evaluado.
+-- Los 8 (max_finalistas) con mejor nota quedan como finalistas automáticamente; en empate va
+-- antes el que se inscribió primero. Se puede cambiar a mano con la columna  fijado:
+--   null = automático · 'dentro' = finalista sí o sí · 'fuera' = nunca finalista
+-- ==========================================================
+alter table public.candidaturas add column if not exists fijado text;
+alter table public.candidaturas drop constraint if exists candidaturas_fijado_check;
+alter table public.candidaturas add constraint candidaturas_fijado_check check (fijado in ('dentro', 'fuera'));
+
+create table if not exists public.evaluaciones (
+  candidatura_id uuid not null references public.candidaturas (id) on delete cascade,
+  evaluador      text not null default lower(coalesce(auth.jwt() ->> 'email', '')),
+  viabilidad     smallint not null check (viabilidad between 1 and 10),
+  creatividad    smallint not null check (creatividad between 1 and 10),
+  presentacion   smallint not null check (presentacion between 1 and 10),
+  comentario     text not null default '',
+  actualizado    timestamptz not null default now(),
+  primary key (candidatura_id, evaluador)
+);
+
+-- Recalcula qué candidaturas son finalistas. Solo toca las que están en 'recibida' o 'finalista':
+-- la ganadora, la lista de espera y las descartadas se quedan como están.
+create or replace function public.recalcular_finalistas()
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  v_max int;
+begin
+  perform pg_advisory_xact_lock(8081);
+  select max_finalistas into v_max from public.ajustes where id = 1;
+  with notas as (
+    select candidatura_id, avg((viabilidad + creatividad + presentacion) / 3.0) as nota
+    from public.evaluaciones group by candidatura_id
+  ), elegibles as (
+    select c.id, c.estado, c.fijado, c.numero, n.nota
+    from public.candidaturas c left join notas n on n.candidatura_id = c.id
+    where c.estado in ('recibida', 'finalista', 'ganadora')
+  ), fijos as (
+    select id from elegibles where estado = 'ganadora' or fijado = 'dentro'
+  ), auto as (
+    select id from elegibles
+    where estado <> 'ganadora' and fijado is null and nota is not null
+    order by nota desc, numero asc
+    limit greatest(0, v_max - (select count(*) from fijos))
+  ), dentro as (
+    select id from fijos union select id from auto
+  )
+  update public.candidaturas c
+     set estado = case when c.id in (select id from dentro) then 'finalista' else 'recibida' end
+   where c.estado in ('recibida', 'finalista')
+     and (c.estado = 'finalista') is distinct from (c.id in (select id from dentro));
+end;
+$$;
+
+create or replace function public.tr_recalcular_finalistas()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if pg_trigger_depth() > 1 then return null; end if;  -- el propio recálculo no se vuelve a lanzar
+  perform public.recalcular_finalistas();
+  return null;
+end;
+$$;
+
+drop trigger if exists evaluaciones_recalcular on public.evaluaciones;
+create trigger evaluaciones_recalcular after insert or update or delete on public.evaluaciones
+  for each statement execute function public.tr_recalcular_finalistas();
+drop trigger if exists candidaturas_recalcular on public.candidaturas;
+create trigger candidaturas_recalcular after update of estado, fijado or delete on public.candidaturas
+  for each statement execute function public.tr_recalcular_finalistas();
+drop trigger if exists ajustes_recalcular on public.ajustes;
+create trigger ajustes_recalcular after update of max_finalistas on public.ajustes
+  for each statement execute function public.tr_recalcular_finalistas();
+
+revoke all on function public.recalcular_finalistas() from public, anon, authenticated;
+revoke all on function public.tr_recalcular_finalistas() from public, anon, authenticated;
+
+-- Todos los organizadores ven todas las evaluaciones; cada uno solo escribe la suya
+alter table public.evaluaciones enable row level security;
+drop policy if exists "organizadores leen evaluaciones" on public.evaluaciones;
+create policy "organizadores leen evaluaciones" on public.evaluaciones
+  for select to authenticated using (public.es_admin());
+drop policy if exists "cada organizador crea su evaluacion" on public.evaluaciones;
+create policy "cada organizador crea su evaluacion" on public.evaluaciones
+  for insert to authenticated
+  with check (public.es_admin() and evaluador = lower(coalesce(auth.jwt() ->> 'email', '')));
+drop policy if exists "cada organizador cambia su evaluacion" on public.evaluaciones;
+create policy "cada organizador cambia su evaluacion" on public.evaluaciones
+  for update to authenticated
+  using (public.es_admin() and evaluador = lower(coalesce(auth.jwt() ->> 'email', '')))
+  with check (public.es_admin() and evaluador = lower(coalesce(auth.jwt() ->> 'email', '')));
+drop policy if exists "cada organizador borra su evaluacion" on public.evaluaciones;
+create policy "cada organizador borra su evaluacion" on public.evaluaciones
+  for delete to authenticated
+  using (public.es_admin() and evaluador = lower(coalesce(auth.jwt() ->> 'email', '')));
+grant select, insert, update, delete on public.evaluaciones to authenticated;
+
+select public.recalcular_finalistas();
+
+-- ==========================================================
 -- ÚLTIMO PASO: añade aquí el email de cada organizador y vuelve a ejecutar solo estas líneas.
 -- (Además hay que crear ese usuario en  Authentication → Users → Add user.)
 -- ==========================================================

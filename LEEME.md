@@ -81,3 +81,12 @@ Los modelos no son miniplatos completos por detrás: son relieves hechos a parti
 Si algún día tienes un modelo `.glb` hecho con otra herramienta, basta con guardarlo en `modelos-miniplatos/` con el mismo nombre: la web lo centra y lo ajusta de tamaño sola.
 
 Las herramientas son gratuitas: rembg (quita el fondo), Depth Anything V2 Small (calcula el relieve), Blender (construye el modelo) y gltf-transform (lo comprime). Necesitan la carpeta `herramientas-3d/trabajo/`, que no se sube a internet.
+
+## Evaluación y finalistas
+
+- En la ficha de cada plato, cada organizador lo puntúa del 1 al 10 en **viabilidad**, **creatividad** y **presentación**. Su nota es la media de los tres; la nota del plato es la media entre todos los que lo han evaluado. Cada uno solo puede cambiar su propia nota, pero ve las de los demás.
+- La base de datos marca sola como finalistas los 8 platos con mejor nota (en empate, el que se inscribió antes) y lo recalcula con cada nota nueva.
+- Se puede cambiar a mano: **Hacer finalista** (entra sí o sí y sale el peor automático), **Quitar de finalistas** (no entra aunque tenga buena nota) y **Volver a automático**.
+- Antes de enviar el email a los finalistas, pulsa **Fijar los N finalistas** para que una nota tardía no cambie la lista.
+- `admin.html?demo` abre el panel con datos de ejemplo, sin tocar la base de datos.
+- Para dar acceso a otra persona (por ejemplo, 80 Grados): en Supabase, *Authentication → Users → Add user* con su email y contraseña, y después `insert into public.admins (email) values ('su@email');` en el *SQL Editor*.
