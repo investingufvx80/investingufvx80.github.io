@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=7">
-  <link rel="stylesheet" href="admin.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="admin.css?v=8">
 </head>
 <body class="admin">
 
@@ -33,17 +33,17 @@
     <div class="abar__user"><span id="who"></span><button class="link-btn" id="logout" type="button">Salir</button></div>
   </header>
 
-  <p class="banner" id="demoBanner" hidden>Datos de ejemplo. El panel todavía no está conectado a la base de datos: nada de lo que ves aquí es una candidatura real.</p>
+  <p class="banner" id="demoBanner" hidden>Modo demostración: son datos de ejemplo y los cambios no se guardan. Para ver las candidaturas reales, quita «?demo» de la dirección.</p>
 
   <section class="stats" aria-label="Resumen">
     <div class="stat"><span class="stat__n" id="stPlazas">–</span><span class="stat__l">plazas ocupadas</span></div>
     <div class="stat"><span class="stat__n" id="stFinal">–</span><span class="stat__l">finalistas</span></div>
     <div class="stat"><span class="stat__n" id="stEspera">–</span><span class="stat__l">en lista de espera</span></div>
-    <div class="stat"><span class="stat__n" id="stVideo">–</span><span class="stat__l">con vídeo</span></div>
+    <div class="stat stat--mine"><span class="stat__n" id="stMine">–</span><span class="stat__l" id="stMineL">te faltan por puntuar</span></div>
   </section>
 
   <section class="tools">
-    <input class="tools__search" id="search" type="search" placeholder="Buscar por plato, nombre, email o grado" aria-label="Buscar candidaturas">
+    <input class="tools__search" id="search" type="search" placeholder="Buscar por plato, nombre, email o estudios" aria-label="Buscar candidaturas">
     <div class="tools__filters" id="filters" role="group" aria-label="Filtrar por estado"></div>
     <select class="tools__sort" id="sort" aria-label="Ordenar">
       <option value="numero">Por orden de llegada</option>
@@ -99,6 +99,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=4"></script>
-<script src="admin.js?v=7"></script>
+<script src="admin.js?v=8"></script>
 </body>
 </html>

@@ -830,3 +830,102 @@ body::before {
 .btn.is-disabled { background: var(--ink-3); box-shadow: none; pointer-events: none; padding: 0 28px; }
 .btn.is-disabled .btn__arrow { display: none; }
 .demo-note { margin-bottom: 24px; padding: 12px 16px; border-radius: 14px; background: #fff4d6; color: #6b4e00; font-size: 14px; font-weight: 600; }
+
+/* ==========================================================
+   Menú «Información» (desplegable)
+   ========================================================== */
+.nav__more { position: relative; }
+.nav__moreBtn { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; font-family: inherit; cursor: pointer; }
+.nav__moreBtn svg { transition: transform .25s var(--ease); }
+.nav__more.is-open .nav__moreBtn svg { transform: rotate(180deg); }
+.nav__moreList {
+  position: absolute; top: calc(100% + 10px); left: 50%; min-width: 230px; padding: 8px;
+  display: flex; flex-direction: column; gap: 2px;
+  border-radius: 20px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 24px 50px -22px rgba(16, 41, 77, .35);
+  opacity: 0; visibility: hidden; transform: translate(-50%, -6px);
+  transition: opacity .2s, transform .25s var(--ease), visibility 0s .25s;
+}
+.nav__more.is-open .nav__moreList { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .2s, transform .25s var(--ease); }
+.nav__moreList a {
+  padding: 11px 14px; border-radius: 12px; font-size: 15px; font-weight: 600; color: var(--ink-2); text-decoration: none;
+}
+.nav__moreList a:hover, .nav__moreList a:focus-visible { background: var(--paper); color: var(--ink); }
+
+/* Rúbrica: aviso de pesos iguales */
+.rubric__tag em { font-style: normal; font-weight: 600; letter-spacing: .04em; text-transform: none; color: var(--ink-3); }
+.rubric__tag em::before { content: "·"; margin-right: 10px; }
+
+/* ==========================================================
+   Preguntas frecuentes
+   ========================================================== */
+.faq__list { max-width: 760px; margin: 48px auto 0; display: grid; gap: 10px; }
+.faq__item { border-radius: 22px; background: var(--paper); }
+.faq__item summary {
+  position: relative; padding: 20px 60px 20px 24px; list-style: none; cursor: pointer;
+  font-size: 17px; font-weight: 700; color: var(--ink);
+}
+.faq__item summary::-webkit-details-marker { display: none; }
+.faq__item summary::after {
+  content: "+"; position: absolute; right: 18px; top: 50%; width: 30px; height: 30px; margin-top: -15px;
+  display: grid; place-items: center; border-radius: 50%; background: #fff; color: var(--red);
+  font-size: 20px; font-weight: 600; transition: transform .25s var(--ease);
+}
+.faq__item[open] summary::after { transform: rotate(45deg); }
+.faq__item summary:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 22px; }
+.faq__item > p { margin: -4px 24px 0; padding-bottom: 22px; font-size: 15px; line-height: 1.6; color: var(--ink-2); }
+.faq__item a { color: var(--red); font-weight: 600; }
+.faq__link { margin: 0 24px 24px; padding: 18px; border-radius: 18px; background: #fff; }
+.faq__link label { display: block; margin-bottom: 12px; font-size: 14px; font-weight: 600; line-height: 1.5; color: var(--ink-2); }
+.faq__linkRow { display: flex; gap: 8px; }
+.faq__linkRow input { height: 48px; }
+.faq__linkRow .btn { flex: none; height: 48px; }
+.faq__linkMsg { margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.faq__linkMsg:empty { display: none; }
+.faq__linkMsg.is-bad { color: var(--error); }
+
+/* Pie: contacto */
+.foot__contact { margin-top: 10px; }
+.foot__contact a { color: var(--ink-2); font-weight: 600; text-underline-offset: 3px; }
+
+/* ==========================================================
+   Formulario: cambios de una candidatura, avisos del envío
+   ========================================================== */
+.edit-note { margin-bottom: 24px; padding: 14px 16px; border-radius: 14px; background: var(--rose); color: var(--ink); font-size: 14px; font-weight: 600; line-height: 1.5; }
+.field__hint { margin-top: 8px; font-size: 13px; color: var(--ink-3); }
+input[readonly] { background: var(--paper); color: var(--ink-2); }
+.fnav__back[hidden] { display: none; }
+.fnav__wait { max-width: 520px; margin: 0 auto 10px; text-align: center; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.done__mail { max-width: 26em; margin: -12px auto 28px; font-size: 14px; line-height: 1.55; color: var(--ink-3); }
+.video-keep { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 14px; color: var(--ink-2); }
+.video-keep button { border: 0; background: none; padding: 6px 0; font: 600 14px var(--font); color: var(--red); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ==========================================================
+   Móvil: menú «Información», fecha y plazas del inicio
+   ========================================================== */
+@media (max-width: 760px) {
+  .nav__more { display: flex; flex-direction: column; }
+  .nav__moreBtn { justify-content: space-between; width: 100%; text-align: left; }
+  .nav__moreList {
+    position: static; min-width: 0; padding: 0 0 4px 12px; box-shadow: none; border-radius: 0;
+    display: none; opacity: 1; visibility: visible; transform: none; transition: none;
+  }
+  .nav__more.is-open .nav__moreList { display: flex; transform: none; }
+  .nav__moreList a { padding: 11px 16px; font-size: 16px; }
+
+  /* Fecha y plazas: en una pastilla, para que los puntos de la escena no se mezclen con el texto */
+  .meta { flex-wrap: wrap; row-gap: 2px; width: fit-content; margin: 22px auto 0; padding: 8px 16px; border-radius: 999px; background: rgba(255, 255, 255, .88); }
+  .faq__item summary { padding: 18px 56px 18px 20px; font-size: 16px; }
+  .faq__item > p { margin: -4px 20px 0; }
+  .faq__link { margin: 0 12px 14px; padding: 16px; }
+  .faq__linkRow { flex-direction: column; }
+}
+@media (max-width: 380px) {
+  .meta { flex-direction: column; border-radius: 22px; padding: 8px 18px; }
+  .meta .sep { display: none; }
+  .meta .deg { display: none; }
+  .hero__org { gap: 6px 8px; }
+  .hero__org .brand__investing { --w: 84px; }
+  .hero__org .brand__80 { height: 22px; }
+}
+.done__seal[hidden], .check[hidden] { display: none !important; }
+.photo-plate.is-busy, .thumbs.is-busy { opacity: .55; cursor: progress; }

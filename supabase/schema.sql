@@ -45,7 +45,7 @@ create table if not exists public.candidaturas (
   notas             text not null default ''      -- notas internas de los organizadores
 );
 -- Participación individual o en pareja. En pareja se guardan los datos de la segunda persona:
--- { "nombre", "apellidos", "email", "curso", "grupo" }
+-- { "nombre", "apellidos", "email", "estudios", "curso" }  (las primeras guardaban "grupo" en vez de "estudios")
 alter table public.candidaturas
   add column if not exists modalidad text not null default 'individual',
   add column if not exists pareja    jsonb;
@@ -96,6 +96,32 @@ returns jsonb language sql stable security definer set search_path = public as $
   from public.ajustes a where a.id = 1;
 $$;
 
+-- Datos de la segunda persona de una pareja, comprobados y recortados.
+-- Se piden nombre, apellidos, email, estudios y curso. Hasta el 14 dic 2026 se pedía «grupo»
+-- en vez de «estudios»: se sigue aceptando para las candidaturas de entonces.
+create or replace function public.pareja_limpia(pa jsonb)
+returns jsonb language plpgsql immutable set search_path = public as $$
+declare
+  campo  text;
+  v_mail text;
+begin
+  if jsonb_typeof(pa) is distinct from 'object' then raise exception 'PAREJA_INCOMPLETA'; end if;
+  foreach campo in array array['nombre', 'apellidos', 'email', 'curso'] loop
+    if trim(coalesce(pa ->> campo, '')) = '' then raise exception 'PAREJA_INCOMPLETA'; end if;
+  end loop;
+  if trim(coalesce(pa ->> 'estudios', pa ->> 'grupo', '')) = '' then raise exception 'PAREJA_INCOMPLETA'; end if;
+  v_mail := lower(trim(pa ->> 'email'));
+  if v_mail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]{2,}$' then raise exception 'PAREJA_EMAIL_INVALIDO'; end if;
+  return jsonb_strip_nulls(jsonb_build_object(
+    'nombre', left(trim(pa ->> 'nombre'), 80),
+    'apellidos', left(trim(pa ->> 'apellidos'), 120),
+    'email', v_mail,
+    'estudios', left(nullif(trim(coalesce(pa ->> 'estudios', '')), ''), 120),
+    'curso', left(trim(pa ->> 'curso'), 20),
+    'grupo', left(nullif(trim(coalesce(pa ->> 'grupo', '')), ''), 40)));
+end;
+$$;
+
 -- Alta de una candidatura. Es la única vía de entrada: comprueba plazo, datos,
 -- un plato por email y el cupo, todo dentro de un mismo bloqueo para que dos envíos
 -- simultáneos no puedan ocupar la misma plaza.
@@ -140,19 +166,10 @@ begin
   if v_mod not in ('individual', 'pareja') then raise exception 'DATOS_INCOMPLETOS'; end if;
   if v_mod = 'pareja' then
     if jsonb_typeof(p -> 'pareja') is distinct from 'object' then raise exception 'PAREJA_INCOMPLETA'; end if;
-    foreach campo in array array['nombre', 'apellidos', 'email', 'curso', 'grupo'] loop
-      if trim(coalesce(p -> 'pareja' ->> campo, '')) = '' then raise exception 'PAREJA_INCOMPLETA'; end if;
-    end loop;
-    v_pemail := lower(trim(p -> 'pareja' ->> 'email'));
-    if v_pemail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]{2,}$' then raise exception 'PAREJA_EMAIL_INVALIDO'; end if;
+    v_pareja := public.pareja_limpia(p -> 'pareja');
+    v_pemail := v_pareja ->> 'email';
     if v_pemail = v_email then raise exception 'PAREJA_EMAIL_IGUAL'; end if;
     if coalesce((p ->> 'pareja_acepta')::boolean, false) is not true then raise exception 'FALTA_CONSENTIMIENTO'; end if;
-    v_pareja := jsonb_build_object(
-      'nombre', left(trim(p -> 'pareja' ->> 'nombre'), 80),
-      'apellidos', left(trim(p -> 'pareja' ->> 'apellidos'), 120),
-      'email', v_pemail,
-      'curso', left(trim(p -> 'pareja' ->> 'curso'), 20),
-      'grupo', left(trim(p -> 'pareja' ->> 'grupo'), 40));
   end if;
   if coalesce((p ->> 'acepta_bases')::boolean, false) is not true
      or coalesce((p ->> 'acepta_privacidad')::boolean, false) is not true then
@@ -364,7 +381,91 @@ grant select, insert, update, delete on public.evaluaciones to authenticated;
 select public.recalcular_finalistas();
 
 -- ==========================================================
+-- Cambios de la candidatura por quien la presenta, hasta el cierre de la inscripción.
+-- Cada candidatura tiene un enlace secreto (token_edicion) que llega en el email de confirmación;
+-- quien lo tiene puede cambiarlo todo menos su propio email, su número y su estado.
+-- ==========================================================
+alter table public.candidaturas
+  add column if not exists token_edicion uuid not null default gen_random_uuid(),
+  add column if not exists editado timestamptz;
+create unique index if not exists candidaturas_token_edicion on public.candidaturas (token_edicion);
+
+create or replace function public.editar_candidatura(p_token uuid, p jsonb)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  a        public.ajustes;
+  c        public.candidaturas;
+  v_foto   text := coalesce(p ->> 'foto', '');
+  v_fotos  text[];
+  v_video  text := nullif(p ->> 'video', '');
+  v_ruta   text;
+  campo    text;
+  v_mod    text := coalesce(nullif(p ->> 'modalidad', ''), 'individual');
+  v_pareja jsonb;
+  v_pemail text;
+begin
+  select * into a from public.ajustes where id = 1;
+  select * into c from public.candidaturas where token_edicion = p_token for update;
+  if not found then raise exception 'ENLACE_INVALIDO'; end if;
+  if now() > a.cierra then raise exception 'CERRADO'; end if;
+  if c.estado = 'descartada' then raise exception 'NO_EDITABLE'; end if;
+
+  foreach campo in array array['nombre', 'apellidos', 'telefono', 'grado', 'curso', 'plato', 'resumen', 'concepto', 'elaboracion'] loop
+    if trim(coalesce(p ->> campo, '')) = '' then raise exception 'DATOS_INCOMPLETOS'; end if;
+  end loop;
+  if jsonb_typeof(p -> 'ingredientes') is distinct from 'array' or jsonb_array_length(p -> 'ingredientes') = 0
+     or jsonb_array_length(p -> 'ingredientes') > 60 then
+    raise exception 'DATOS_INCOMPLETOS';
+  end if;
+  if v_mod not in ('individual', 'pareja') then raise exception 'DATOS_INCOMPLETOS'; end if;
+  if v_mod = 'pareja' then
+    v_pareja := public.pareja_limpia(p -> 'pareja');
+    v_pemail := v_pareja ->> 'email';
+    if v_pemail = lower(c.email) then raise exception 'PAREJA_EMAIL_IGUAL'; end if;
+    if coalesce((p ->> 'pareja_acepta')::boolean, false) is not true then raise exception 'FALTA_CONSENTIMIENTO'; end if;
+  end if;
+
+  -- Los archivos tienen que estar ya subidos, dentro de la carpeta de esta candidatura
+  select coalesce(array_agg(x), '{}') into v_fotos
+  from jsonb_array_elements_text(coalesce(p -> 'fotos', '[]'::jsonb)) as t(x);
+  if coalesce(array_length(v_fotos, 1), 0) > 4 then raise exception 'ARCHIVO_INVALIDO'; end if;
+  foreach v_ruta in array array_remove(array[v_foto, v_video] || v_fotos, null) loop
+    if v_ruta not like c.id::text || '/%' or not exists (
+      select 1 from storage.objects where bucket_id = 'candidaturas' and name = v_ruta
+    ) then
+      raise exception 'ARCHIVO_INVALIDO';
+    end if;
+  end loop;
+
+  perform pg_advisory_xact_lock(8080);
+  if v_pemail is not null and exists (select 1 from public.candidaturas where id <> c.id and estado <> 'descartada'
+             and (lower(email) = v_pemail or lower(pareja ->> 'email') = v_pemail)) then
+    raise exception 'PAREJA_EMAIL_REPETIDO';
+  end if;
+
+  update public.candidaturas set
+    nombre = left(trim(p ->> 'nombre'), 80), apellidos = left(trim(p ->> 'apellidos'), 120),
+    telefono = left(trim(p ->> 'telefono'), 30), grado = left(trim(p ->> 'grado'), 120), curso = left(trim(p ->> 'curso'), 20),
+    plato = left(trim(p ->> 'plato'), 80), resumen = left(trim(p ->> 'resumen'), 160), concepto = left(trim(p ->> 'concepto'), 1200),
+    ingredientes = p -> 'ingredientes', elaboracion = left(trim(p ->> 'elaboracion'), 3000),
+    alergenos = coalesce(array(select left(x, 40) from jsonb_array_elements_text(coalesce(p -> 'alergenos', '[]'::jsonb)) as t(x) limit 14), '{}'),
+    foto = v_foto, fotos = v_fotos, video = v_video,
+    modalidad = v_mod, pareja = v_pareja, editado = now()
+  where id = c.id;
+
+  return jsonb_build_object('id', c.id, 'numero', c.numero, 'estado', c.estado);
+end;
+$$;
+
+revoke all on function public.pareja_limpia(jsonb) from public, anon, authenticated;
+revoke all on function public.editar_candidatura(uuid, jsonb) from public;
+grant execute on function public.editar_candidatura(uuid, jsonb) to anon, authenticated;
+
+-- Nombre con el que sale cada organizador en el panel (si está vacío, sale su email)
+alter table public.admins add column if not exists nombre text;
+
+-- ==========================================================
 -- ÚLTIMO PASO: añade aquí el email de cada organizador y vuelve a ejecutar solo estas líneas.
 -- (Además hay que crear ese usuario en  Authentication → Users → Add user.)
 -- ==========================================================
--- insert into public.admins (email) values ('organizador@ejemplo.com') on conflict do nothing;
+-- insert into public.admins (email, nombre) values ('organizador@ejemplo.com', 'Nombre') on conflict (email) do update set nombre = excluded.nombre;

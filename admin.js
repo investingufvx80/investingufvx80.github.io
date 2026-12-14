@@ -52,7 +52,8 @@
       foto: plateSvg(a, b), fotos: n % 3 === 0 ? [plateSvg(b, a), plateSvg(a, a)] : [], video: video ? 'ejemplo' : null,
       notas: '',
       modalidad: n % 2 ? 'individual' : 'pareja',
-      pareja: n % 2 ? null : { nombre: 'Compañera', apellidos: 'de ejemplo ' + n, email: `pareja${n}@example.com`, curso, grupo: 'A' },
+      pareja: n % 2 ? null : { nombre: 'Compañera', apellidos: 'de ejemplo ' + n, email: `pareja${n}@example.com`, estudios: grado, curso },
+      editado: n === 3 ? new Date(2026, 11, 13, 20, 15).toISOString() : null,
     });
     let rows = [
       ej(1, 'recibida', 'Croqueta líquida de cocido', 'El cocido del domingo, en un bocado.', 'Gastronomía', '3.º', '#c98a4b', '#ef544e', true),
@@ -90,6 +91,7 @@
     return {
       demo: true,
       async session() { return { email: YO }; },
+      async admins() { return [{ email: 'jurado@80grados.es', nombre: 'Jurado de ejemplo' }, { email: YO, nombre: 'Tú (demostración)' }]; },
       async login() { return {}; },
       async logout() {},
       async settings() { return { max_plazas: 80, max_finalistas: 8 }; },
@@ -121,6 +123,8 @@
         if (error) throw new Error('CREDENCIALES');
       },
       async logout() { await sb.auth.signOut(); },
+      // Nombre con el que sale cada organizador (columna  nombre  de la tabla admins)
+      async admins() { const { data } = await sb.from('admins').select('*'); return data || []; },
       async settings() { return must(await sb.from('ajustes').select('*').eq('id', 1).single()); },
       async list() { return must(await sb.from('candidaturas').select('*').order('numero', { ascending: true })); },
       async emails() { return must(await sb.from('emails').select('*').order('creado', { ascending: false })); },
@@ -155,7 +159,7 @@
   /* ==========================================================
      ESTADO Y ARRANQUE
      ========================================================== */
-  const state = { rows: [], emails: [], evals: [], me: '', settings: { max_plazas: 80, max_finalistas: 8 }, urls: {}, filter: 'activas', sort: 'numero', q: '', open: null };
+  const state = { rows: [], emails: [], evals: [], me: '', names: {}, navIds: [], visible: [], settings: { max_plazas: 80, max_finalistas: 8 }, urls: {}, filter: 'activas', sort: 'numero', q: '', open: null };
 
   const toastEl = $('#toast');
   let toastTimer = 0;
@@ -170,8 +174,9 @@
     catch (e) { showLogin(e.message === 'SIN_ACCESO' ? 'Esta cuenta no tiene acceso al panel.' : ''); return; }
     if (!me) { showLogin(''); return; }
     $('#login').hidden = true; $('#app').hidden = false;
-    $('#who').textContent = me.email;
     state.me = String(me.email || '').toLowerCase();
+    try { (await api.admins()).forEach((a) => { if (a.nombre) state.names[String(a.email).toLowerCase()] = a.nombre; }); } catch { /* sin nombres: se ve el email */ }
+    $('#who').textContent = state.names[state.me] || me.email;
     $('#demoBanner').hidden = !api.demo;
     await reload();
   }
@@ -248,7 +253,9 @@
     stat('#stPlazas', enPlaza(), state.settings.max_plazas);
     stat('#stFinal', finalistas(), state.settings.max_finalistas);
     stat('#stEspera', count((r) => r.estado === 'lista_espera'));
-    stat('#stVideo', count((r) => r.video && r.estado !== 'descartada'));
+    const faltan = count((r) => EN_PLAZA.includes(r.estado) && !r._mia);
+    stat('#stMine', faltan);
+    $('#stMineL').textContent = faltan === 1 ? 'te falta por puntuar' : faltan ? 'te faltan por puntuar' : 'has puntuado todos';
 
     $('#filters').replaceChildren(...FILTERS.map(([key, label, fn]) => h('button', {
       class: 'fchip', type: 'button', 'aria-pressed': String(state.filter === key),
@@ -262,6 +269,7 @@
     const fixBtn = $('#fixBtn');
     fixBtn.hidden = !pendientes;
     if (!fixBtn.dataset.armed) fixBtn.textContent = `Fijar los ${pendientes} finalistas`;
+    state.visible = rows.map((r) => r.id);
     $('#list').replaceChildren(...rows.map(rowEl));
     const empty = $('#empty');
     empty.hidden = rows.length > 0;
@@ -275,10 +283,10 @@
   function rowEl(r) {
     const isFinal = r.estado === 'finalista' || r.estado === 'ganadora';
     return h('article', { class: 'row' },
-      h('button', { class: 'row__main', type: 'button', onclick: () => openDetail(r.id) },
+      h('button', { class: 'row__main', type: 'button', onclick: () => { state.navIds = [...state.visible]; openDetail(r.id); } },
         h('img', { class: 'row__thumb', src: state.urls[r.foto] || '', alt: '', loading: 'lazy' }),
         h('span', { class: 'row__num' }, 'n.º ' + r.numero),
-        h('span', { class: 'row__dish' }, h('strong', null, r.plato), h('span', null, quienes(r))),
+        h('span', { class: 'row__dish' }, h('strong', null, h('em', { class: 'row__n' }, `n.º ${r.numero} · `), r.plato), h('span', null, quienes(r))),
         h('span', { class: 'row__who' }, r.grado, h('span', null, r.curso + ' · ' + fecha(r.creado))),
         h('span', { class: 'row__score' + (r._nota == null ? ' is-empty' : '') },
           r._nota == null ? '–' : fmtNota(r._nota),
@@ -358,7 +366,36 @@
     lastFocus = null;
   };
   document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeAll(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') return closeAll();
+    // Flechas ← → para pasar de plato con la ficha abierta (no mientras se escribe o se elige una nota)
+    if (drawer.hidden || !['ArrowLeft', 'ArrowRight'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.target.closest('input, textarea, select')) return;
+    const otro = vecino(state.open, e.key === 'ArrowLeft' ? -1 : 1);
+    if (otro) { e.preventDefault(); openDetail(otro); }
+  });
+
+  // Anterior / siguiente dentro de la lista que se estaba viendo al abrir la ficha
+  function vecino(id, paso) {
+    const ids = state.navIds.filter((x) => x === id || state.rows.some((r) => r.id === x));
+    const i = ids.indexOf(id);
+    return i < 0 ? null : ids[i + paso] || null;
+  }
+  function navBtns(id) {
+    const ids = state.navIds.filter((x) => x === id || state.rows.some((r) => r.id === x));
+    const i = ids.indexOf(id);
+    if (i < 0 || ids.length < 2) return null;
+    const btn = (paso, label, txt) => {
+      const otro = vecino(id, paso);
+      return h('button', { class: 'icon-btn d-nav__btn', type: 'button', 'aria-label': label, title: `${label} (tecla ${paso < 0 ? '←' : '→'})`, disabled: !otro, onclick: async () => {
+        if (!otro) return;
+        await openDetail(otro);
+        const b = $(`.d-nav__btn[aria-label="${label}"]`, drawer);
+        (b && !b.disabled ? b : $('.d-head .icon-btn[data-close]', drawer)).focus({ preventScroll: true });
+      } }, txt);
+    };
+    return h('div', { class: 'd-nav' }, btn(-1, 'Plato anterior', '‹'), h('span', null, `${i + 1} de ${ids.length}`), btn(1, 'Plato siguiente', '›'));
+  }
 
   async function openDetail(id, keepScroll) {
     const r = state.rows.find((x) => x.id === id);
@@ -402,7 +439,7 @@
       : r._nota != null ? `Puesto ${r._puesto} por nota. Entran los ${max} mejores.`
       : 'Todavía no tiene nota. Cuando la tenga, entra en el cálculo de finalistas.';
 
-    const notes = h('textarea', { id: 'dNotes', placeholder: 'Solo las ven los organizadores.' });
+    const notes = h('textarea', { id: 'dNotes', placeholder: 'Escribe aquí lo que quieras recordar de este plato.' });
     notes.value = r.notas || '';
     notes.addEventListener('change', async () => {
       try { const u = await api.update(r.id, { notas: notes.value }); state.rows = state.rows.map((x) => (x.id === r.id ? u : x)); toast('Notas guardadas.'); }
@@ -431,8 +468,7 @@
       persona && sec('Su pareja', h('dl', { class: 'd-facts' },
         h('dt', null, 'Nombre'), h('dd', null, `${r.pareja.nombre} ${r.pareja.apellidos}`),
         h('dt', null, 'Email'), h('dd', null, r.pareja.email),
-        h('dt', null, 'Curso'), h('dd', null, r.pareja.curso),
-        h('dt', null, 'Grupo'), h('dd', null, r.pareja.grupo))),
+        h('dt', null, 'Estudios'), h('dd', null, [r.pareja.estudios || r.pareja.grupo, r.pareja.curso].filter(Boolean).join(' · ')))),
     ];
     const side = [
       sec(null,
@@ -442,7 +478,7 @@
           situacion && h('p', null, situacion)),
         actions.length > 0 && h('div', { class: 'd-actions' }, ...actions)),
       EN_PLAZA.includes(r.estado) && evalSection(r),
-      h('section', { class: 'd-sec d-notes' }, h('h3', null, h('label', { for: 'dNotes' }, 'Notas internas')), notes),
+      h('section', { class: 'd-sec d-notes' }, h('h3', null, h('label', { for: 'dNotes' }, 'Notas internas')), notes, h('p', { class: 'hint' }, 'Solo las ven los organizadores. Se guardan solas al salir del cuadro.')),
       sec('Emails enviados', mails.length
         ? h('ul', { class: 'd-mails' }, ...mails.map((m) => h('li', null, h('span', null, m.asunto || m.tipo), h('span', { class: m.estado === 'enviado' ? '' : 'bad' }, `${m.estado === 'enviado' ? 'Enviado' : 'Error'} · ${fecha(m.creado)}`))))
         : h('p', { class: 'hint' }, persona ? 'Todavía no se les ha enviado ningún email.' : 'Todavía no se le ha enviado ningún email.')),
@@ -452,7 +488,9 @@
       h('header', { class: 'd-head' },
         h('div', null,
           h('h2', { id: 'dTitle' }, r.plato),
-          h('p', null, h('span', { class: 'pill pill--' + r.estado }, ESTADOS[r.estado]), `n.º ${r.numero} · ${fecha(r.creado)}`, persona && h('span', { class: 'pill pill--pareja' }, 'Pareja'))),
+          h('p', null, h('span', { class: 'pill pill--' + r.estado }, ESTADOS[r.estado]), `n.º ${r.numero} · ${fecha(r.creado)}`, persona && h('span', { class: 'pill pill--pareja' }, 'Pareja'),
+            r.editado && h('span', { class: 'd-edited' }, `Cambiada por el participante el ${fecha(r.editado)}`))),
+        navBtns(r.id),
         h('button', { class: 'icon-btn', type: 'button', 'data-close': true, 'aria-label': 'Cerrar' }, '×')),
       // h() ya descarta los huecos (null/false); replaceChildren los pintaría como texto
       h('div', { class: 'd-grid' }, h('div', { class: 'd-main' }, ...main), h('div', { class: 'd-side' }, ...side)),
@@ -461,7 +499,7 @@
       lastFocus = document.activeElement;
       drawer.hidden = false;
       document.documentElement.classList.add('has-modal');
-      $('.d-head .icon-btn', drawer).focus({ preventScroll: true });
+      $('.d-head .icon-btn[data-close]', drawer).focus({ preventScroll: true });
     }
     if (!keepScroll) $('.drawer__panel', drawer).scrollTop = 0;
   }
@@ -500,14 +538,15 @@
     const otras = r._evals.filter((e) => e.evaluador !== state.me);
     return h('section', { class: 'd-sec d-eval' },
       h('h3', null, r._mia ? 'Tu evaluación' : 'Evalúa este plato'),
-      h('p', { class: 'hint' }, 'Del 1 (muy flojo) al 10 (excelente). La nota es la media de los tres criterios.'),
+      h('p', { class: 'hint' }, 'Del 1 (muy flojo) al 10 (excelente). La nota es la media de los tres criterios, que pesan lo mismo.'),
+      r._mia && r.editado && new Date(r.editado) > new Date(r._mia.actualizado) && h('p', { class: 'warn' }, 'El participante ha cambiado su candidatura después de tu nota. Revísala por si quieres cambiarla.'),
       ...escalas,
       h('div', { class: 'field' }, h('label', { for: 'evComment' }, 'Comentario'), comment),
       h('div', { class: 'ev-total' }, h('span', null, 'Tu nota'), media, h('div', { class: 'ev-total__act' }, borrar, saveBtn)),
       otras.length > 0 && h('div', { class: 'ev-others' },
         h('h3', null, 'Notas del resto de organizadores'),
         h('ul', null, ...otras.map((e) => h('li', null,
-          h('div', null, h('strong', null, e.evaluador), h('span', null, CRITERIOS.map(([k, label]) => `${label} ${e[k]}`).join(' · '))),
+          h('div', null, h('strong', null, state.names[String(e.evaluador).toLowerCase()] || e.evaluador), h('span', null, CRITERIOS.map(([k, label]) => `${label} ${e[k]}`).join(' · '))),
           h('b', null, fmtNota(notaEval(e))),
           e.comentario && h('p', null, e.comentario))))));
   }
@@ -517,9 +556,11 @@
      ========================================================== */
   $('#exportBtn').addEventListener('click', () => {
     const cols = ['numero', 'estado', 'nota', 'evaluaciones', 'eleccion_final', 'creado', 'modalidad', 'nombre', 'apellidos', 'email', 'telefono', 'grado', 'curso',
-      'pareja_nombre', 'pareja_apellidos', 'pareja_email', 'pareja_curso', 'pareja_grupo', 'plato', 'resumen', 'concepto', 'ingredientes', 'elaboracion', 'alergenos', 'video', 'notas'];
+      'pareja_nombre', 'pareja_apellidos', 'pareja_email', 'pareja_estudios', 'pareja_curso', 'editado', 'plato', 'resumen', 'concepto', 'ingredientes', 'elaboracion', 'alergenos', 'video', 'notas'];
     const cell = (r, c) => {
       let v = c.startsWith('pareja_') ? (r.pareja || {})[c.slice(7)] : r[c];
+      if (c === 'pareja_estudios') v = (r.pareja || {}).estudios || (r.pareja || {}).grupo;
+      else if (c === 'editado') v = v ? fecha(v) : '';
       if (c === 'ingredientes') v = (v || []).map((i) => `${i.n} (${`${i.q || ''} ${i.u || ''}`.trim()})`).join('; ');
       else if (c === 'alergenos') v = (v || []).join('; ');
       else if (c === 'video') v = v ? 'sí' : 'no';
@@ -548,9 +589,9 @@
   ];
   const TEMPLATES = {
     finalistas: ['Tu plato es finalista del Concurso de Miniplatos UFV',
-      'Hola {{nombre}}:\n\nEl jurado de 80 Grados ha elegido «{{plato}}» como uno de los 8 miniplatos finalistas.\n\nLa final en directo será el 2 de febrero a las [HORA] en las cocinas centrales de 80 Grados: [DIRECCIÓN]. Cocinarás y emplatarás tu miniplato delante del jurado. 80 Grados pone las herramientas de cocina y la vajilla; los ingredientes los traes tú. Puedes traer hechas algunas elaboraciones, como una salsa, pero el grueso del plato se cocina en directo.\n\nConfírmanos tu asistencia respondiendo a este email.\n\nEnhorabuena,\nInvesting UFV × 80 Grados'],
+      'Hola {{nombre}}:\n\nEl jurado de 80 Grados ha elegido «{{plato}}» como uno de los 8 miniplatos finalistas.\n\nLa final en directo será el martes 2 de febrero de 11:30 a 13:30 aproximadamente, en las cocinas centrales de 80 Grados: [DIRECCIÓN]. Cocinarás y emplatarás tu miniplato delante del jurado. 80 Grados pone las herramientas de cocina y la vajilla; los ingredientes los traes tú. Puedes traer hechas algunas elaboraciones, como una salsa, pero el grueso del plato se cocina en directo.\n\nConfírmanos tu asistencia respondiendo a este email.\n\nEnhorabuena,\nInvesting UFV × 80 Grados'],
     no_finalistas: ['Gracias por participar en el Concurso de Miniplatos UFV',
-      'Hola {{nombre}}:\n\nGracias por presentar «{{plato}}». Esta vez no ha sido seleccionado entre los 8 finalistas, pero el jurado ha valorado cada propuesta.\n\nLa final se emitirá en directo por Instagram el 2 de febrero. ¡No te la pierdas!\n\nInvesting UFV × 80 Grados'],
+      'Hola {{nombre}}:\n\nGracias por presentar «{{plato}}». Esta vez no ha sido seleccionado entre los 8 finalistas, pero el jurado ha valorado cada propuesta.\n\nLa final se emitirá en directo por Instagram el martes 2 de febrero a las 11:30. ¡No te la pierdas!\n\nInvesting UFV × 80 Grados'],
     espera: ['Tu plato sigue en lista de espera', 'Hola {{nombre}}:\n\n«{{plato}}» sigue en lista de espera. Te avisaremos si queda una plaza libre.\n\nInvesting UFV × 80 Grados'],
     activas: ['Concurso de Miniplatos UFV', 'Hola {{nombre}}:\n\n[MENSAJE]\n\nInvesting UFV × 80 Grados'],
   };

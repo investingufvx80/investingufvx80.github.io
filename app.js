@@ -189,12 +189,26 @@
     burger.setAttribute('aria-expanded', String(open));
     burger.setAttribute('aria-label', open ? 'Cerrar el menú' : 'Abrir el menú');
   };
+  // Desplegable «Información»
+  const navMore = $('#navMore');
+  const navMoreBtn = $('#navMoreBtn');
+  const setMore = (open) => {
+    navMore.classList.toggle('is-open', open);
+    navMoreBtn.setAttribute('aria-expanded', String(open));
+  };
+  navMoreBtn.addEventListener('click', () => setMore(!navMore.classList.contains('is-open')));
+
   burger.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && nav.classList.contains('is-open')) { setMenu(false); burger.focus(); }
+    if (e.key !== 'Escape') return;
+    if (navMore.classList.contains('is-open')) { setMore(false); navMoreBtn.focus(); return; }
+    if (nav.classList.contains('is-open')) { setMenu(false); burger.focus(); }
   });
-  document.addEventListener('click', (e) => { if (!nav.contains(e.target)) setMenu(false); });
-  navMenu.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('click', (e) => {
+    if (!nav.contains(e.target)) setMenu(false);
+    if (!navMore.contains(e.target)) setMore(false);
+  });
+  navMenu.addEventListener('click', (e) => { if (e.target.closest('a')) { setMenu(false); setMore(false); } });
 
   // Desplazamiento suave a cada sección sin pasar por el enrutado del formulario
   function goTo(id, smooth = true) {
@@ -215,10 +229,10 @@
   const markActive = () => {
     nav.classList.toggle('is-scrolled', scrollY > 8);
     const probe = scrollY + NAV_HEIGHT() + innerHeight * .3;
-    const rub = $('#rubrica');
-    const inRub = probe >= rub.offsetTop && probe < rub.offsetTop + rub.offsetHeight;
+    const inside = (...ids) => ids.some((id) => { const s = $('#' + id); return probe >= s.offsetTop && probe < s.offsetTop + s.offsetHeight; });
+    const sec = inside('rubrica') ? 'rubrica' : inside('participa', 'como-funciona', 'fechas', 'la-final', 'preguntas') ? 'info' : 'inicio';
     navLinks.forEach((l) => {
-      const on = (l.dataset.sec === 'rubrica') === inRub;
+      const on = l.dataset.sec === sec;
       l.classList.toggle('is-active', on);
       if (on) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current');
     });
@@ -334,27 +348,69 @@
   const foto = $('#foto');
   const fotoPreview = $('#fotoPreview');
   const photoPlate = $('#photoPlate');
-  foto.addEventListener('change', () => {
-    const f = foto.files[0];
-    if (!f) return;
+  // Fotos HEIC del iPhone que el navegador no sabe leer (Chrome, Edge…): se convierten a JPEG
+  // antes de enseñarlas y subirlas. La librería solo se descarga si hace falta.
+  const isHeic = (f) => /hei[cf]/i.test(f.type) || /\.hei[cf]$/i.test(f.name);
+  const HEIC_ERROR = 'No podemos leer esta foto (formato HEIC del iPhone). Hazle una captura de pantalla o guárdala como JPG y vuelve a subirla.';
+  let heicLib = null;
+  const loadHeic = () => heicLib || (heicLib = new Promise((ok, ko) => {
+    const s = Object.assign(document.createElement('script'), { src: 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js' });
+    s.onload = () => (window.heic2any ? ok(window.heic2any) : ko(new Error('HEIC')));
+    s.onerror = () => { heicLib = null; ko(new Error('HEIC')); };
+    document.head.append(s);
+  }));
+  async function legible(f) {
+    if (!isHeic(f)) return f;
+    try { const b = await createImageBitmap(f); if (b.close) b.close(); return f; } catch { /* hay que convertirla */ }
+    const heic2any = await loadHeic();
+    const out = await heic2any({ blob: f, toType: 'image/jpeg', quality: .86 });
+    return new File([Array.isArray(out) ? out[0] : out], f.name.replace(/\.hei[cf]$/i, '') + '.jpg', { type: 'image/jpeg' });
+  }
+  const setFiles = (input, files) => { const dt = new DataTransfer(); files.forEach((f) => dt.items.add(f)); input.files = dt.files; };
+
+  foto.addEventListener('change', async () => {
+    const f0 = foto.files[0];
+    if (!f0) return;
+    setError($('#fotoField'), '');
+    let f = f0;
+    if (isHeic(f0)) {
+      photoPlate.classList.add('is-busy');
+      try { f = await legible(f0); if (f !== f0) setFiles(foto, [f]); }
+      catch { foto.value = ''; setError($('#fotoField'), HEIC_ERROR); return; }
+      finally { photoPlate.classList.remove('is-busy'); }
+    }
     fotoPreview.src = URL.createObjectURL(f);
     fotoPreview.hidden = false;
     photoPlate.classList.add('has-photo');
-    setError($('#fotoField'), '');
   });
 
   const fotos = $('#fotos');
   const thumbs = $('#thumbs');
-  fotos.addEventListener('change', () => {
+  const extrasField = thumbs.closest('.field');
+  function pintarExtras(srcs) {
     $$('.thumb:not(.thumb--add)', thumbs).forEach((t) => t.remove());
-    [...fotos.files].slice(0, 4).forEach((f) => {
+    srcs.slice(0, 4).forEach((src) => {
       const t = document.createElement('div');
       t.className = 'thumb';
-      const img = Object.assign(document.createElement('img'), { src: URL.createObjectURL(f), alt: '' });
-      t.append(img);
+      t.append(Object.assign(document.createElement('img'), { src, alt: '' }));
       thumbs.insertBefore(t, $('.thumb--add', thumbs));
     });
-    $('.thumb--add', thumbs).hidden = fotos.files.length >= 4;
+    $('.thumb--add', thumbs).hidden = srcs.length >= 4;
+  }
+  fotos.addEventListener('change', async () => {
+    const elegidas = [...fotos.files].slice(0, 4);
+    if (!elegidas.length) return;
+    setError(extrasField, '');
+    let listas = elegidas;
+    if (elegidas.some(isHeic)) {
+      thumbs.classList.add('is-busy');
+      const res = await Promise.all(elegidas.map((f) => legible(f).catch(() => null)));
+      thumbs.classList.remove('is-busy');
+      listas = res.filter(Boolean);
+      if (listas.length < elegidas.length) setError(extrasField, HEIC_ERROR);
+      setFiles(fotos, listas);
+    }
+    pintarExtras(listas.map((f) => URL.createObjectURL(f)));
   });
 
   const video = $('#video');
@@ -363,7 +419,7 @@
   const videoProblem = (f) => {
     if (!f) return '';
     if (!VIDEO_EXT[f.type]) return 'Formato de vídeo no admitido. Usa MP4 o MOV.';
-    if (f.size / 1048576 > MAX_VIDEO_MB) return `El vídeo pesa demasiado (máx. ${MAX_VIDEO_MB} MB). Prueba con uno más corto.`;
+    if (f.size / 1048576 > MAX_VIDEO_MB) return `El vídeo pesa ${Math.round(f.size / 1048576)} MB y el máximo es ${MAX_VIDEO_MB} MB. Recórtalo (unos 20–30 segundos) o grábalo en calidad 1080p y vuelve a probar.`;
     return '';
   };
   video.addEventListener('change', () => {
@@ -371,6 +427,7 @@
     if (!f) return;
     $('#videoLabel').textContent = `${f.name} · ${Math.max(1, Math.round(f.size / 1048576))} MB`;
     setError($('#videoField'), videoProblem(f));
+    pintarGuardados();
   });
 
   // Modalidad: individual o en pareja. El bloque de la pareja solo existe para el envío si se elige pareja.
@@ -398,6 +455,7 @@
 
   // Borrador en el dispositivo (solo texto)
   function saveDraft() {
+    if (editToken) return; // al cambiar una candidatura enviada no se toca el borrador de una nueva
     try {
       const fields = {};
       $$('input:not([type=file]):not([type=checkbox]), select, textarea', form).forEach((el) => {
@@ -420,6 +478,7 @@
       $$('[data-counter]', form).forEach((i) => i._updCount && i._updCount());
     }
     const ings = d && Array.isArray(d.ings) && d.ings.length ? d.ings : [{}, {}, {}];
+    ingList.replaceChildren();
     ings.forEach((i) => addIngredient(i));
     if (d && Array.isArray(d.alls)) {
       $$('.chip-btn', allergenBox).forEach((b) => b.setAttribute('aria-pressed', String(d.alls.includes(b.textContent))));
@@ -428,6 +487,40 @@
   }
   let saveTimer = 0;
   form.addEventListener('input', () => { clearTimeout(saveTimer); saveTimer = setTimeout(saveDraft, 400); });
+
+  // Cambio de una candidatura ya enviada: el enlace del email trae  #editar=<token>
+  const EDIT_KEY = 'miniplatos80:editar';
+  const tokenEnHash = () => { const m = location.hash.match(/^#editar=([0-9a-f-]{36})$/i); return m ? m[1].toLowerCase() : null; };
+  let editToken = null; // enlace en uso (mientras se carga y mientras se cambia)
+  let edit = null;      // { token, c: candidatura guardada, keep: archivos que se conservan }
+  if (!DEMO && location.hash === '#registro') { try { editToken = sessionStorage.getItem(EDIT_KEY); } catch { /* sin almacenamiento */ } }
+
+  // Avisos que solo se ven al cambiar una candidatura
+  const editNote = $('#editNote');
+  const hintEl = (text) => Object.assign(document.createElement('p'), { className: 'field__hint', textContent: text, hidden: true });
+  const emailHint = hintEl('El email no se puede cambiar. Si necesitas cambiarlo, escríbenos a cocurso80xinvesting@gmail.com.');
+  $('#email').after(emailHint);
+  const extrasHint = hintEl('Si eliges fotos nuevas, sustituyen a las que tenías.');
+  thumbs.after(extrasHint);
+  const videoKeep = Object.assign(document.createElement('p'), { className: 'video-keep', hidden: true });
+  const videoQuitar = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Quitar vídeo' });
+  videoKeep.append(Object.assign(document.createElement('span'), { textContent: 'Tienes un vídeo guardado. Si eliges otro, lo sustituye.' }), videoQuitar);
+  $('.field__error', $('#videoField')).before(videoKeep);
+  videoQuitar.addEventListener('click', () => { if (edit) edit.keep.video = null; pintarGuardados(); });
+  // Enseña qué fotos y vídeo hay guardados en la candidatura que se está cambiando
+  function pintarGuardados() {
+    videoKeep.hidden = !(edit && edit.keep.video && !video.files.length);
+    extrasHint.hidden = !(edit && edit.keep.fotos.length);
+  }
+  function setEditUI(on) {
+    editNote.hidden = !on;
+    $('#email').readOnly = on;
+    emailHint.hidden = !on;
+    $('#basesCheck').hidden = on;
+    $('#privCheck').hidden = on;
+    pintarGuardados();
+  }
+
   loadDraft();
 
   // Validación
@@ -467,16 +560,19 @@
       if (msg && !first) first = $('input', rows[0]);
     }
     if (n === 4) {
-      const noFoto = !foto.files.length;
+      const noFoto = !foto.files.length && !(edit && edit.keep.foto);
       setError($('#fotoField'), noFoto ? 'Falta la foto principal del plato.' : '');
       if (noFoto && !first) first = foto;
       const badVideo = videoProblem(video.files[0]);
       setError($('#videoField'), badVideo);
       if (badVideo && !first) first = video;
-      const legal = $('#bases').checked && $('#privacidad').checked && (!isPair() || $('#pareja_acepta').checked);
-      setError($('#legalField'), legal ? '' : isPair()
-        ? 'Tienes que aceptar las bases y la política de privacidad, y confirmar que tu pareja también las acepta.'
-        : 'Tienes que aceptar las bases y la política de privacidad.');
+      // Al cambiar una candidatura, las bases y la privacidad ya están aceptadas
+      const legal = (edit || ($('#bases').checked && $('#privacidad').checked)) && (!isPair() || $('#pareja_acepta').checked);
+      setError($('#legalField'), legal ? '' : edit
+        ? 'Confirma que tu pareja conoce y acepta las bases y la política de privacidad.'
+        : isPair()
+          ? 'Tienes que aceptar las bases y la política de privacidad, y confirmar que tu pareja también las acepta.'
+          : 'Tienes que aceptar las bases y la política de privacidad.');
       if (!legal && !first) first = $('#bases');
     }
     if (first) { first.focus({ preventScroll: true }); first.closest('.field').scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }
@@ -499,6 +595,7 @@
     $('.thumb--add', thumbs).hidden = false;
     $('#videoLabel').textContent = 'Añadir vídeo';
     updatePair(false);
+    pintarGuardados();
   }
 
   function showStep(n, focus = true) {
@@ -511,7 +608,8 @@
       thermoFill.style.width = n * 25 + '%';
       thermoLabel.textContent = TEMPS[n - 1];
       thermo.setAttribute('aria-valuenow', n);
-      nextBtn.textContent = n === 4 ? 'Enviar mi plato' : 'Continuar';
+      nextBtn.textContent = n < 4 ? 'Continuar' : edit ? 'Guardar cambios' : 'Enviar mi plato';
+      prevBtn.hidden = n === 1; // en el primer paso ya está la ✕ de arriba para salir
     }
     window.scrollTo(0, 0);
     if (focus) $('.step__title', steps[n - 1]).focus({ preventScroll: true });
@@ -519,6 +617,8 @@
 
   /* ---------- Envío real ---------- */
   const submitError = $('#submitError');
+  const sendNote = $('#sendNote');
+  const CONTACTO = 'cocurso80xinvesting@gmail.com';
   const ERRORS = {
     AUN_NO_ABIERTO: 'La inscripción todavía no está abierta.',
     CERRADO: 'El plazo de inscripción ha terminado.',
@@ -531,6 +631,8 @@
     DATOS_INCOMPLETOS: 'Falta algún dato. Revisa los pasos anteriores.',
     FALTA_CONSENTIMIENTO: 'Tienes que aceptar las bases y la política de privacidad.',
     ARCHIVO_INVALIDO: 'No hemos podido guardar alguna foto o el vídeo. Vuelve a intentarlo.',
+    ENLACE_INVALIDO: 'El enlace para cambiar la candidatura no es válido. Ábrelo otra vez desde el email.',
+    NO_EDITABLE: 'Esta candidatura ya no se puede cambiar.',
   };
   let sending = false;
 
@@ -552,58 +654,74 @@
     return { blob: file, type: file.type || 'image/jpeg', ext };
   }
 
-  async function sendCandidatura() {
+  // Sube a la carpeta de la candidatura las fotos y el vídeo elegidos en este envío.
+  // Al cambiar una candidatura, lo que no se elige de nuevo se conserva (keep).
+  async function subirArchivos(id, keep) {
     if (!sb) throw new Error('SIN_CONEXION');
-    const id = newId();
     const store = sb.storage.from(BUCKET);
     const up = async (path, blob, type) => {
       const { error } = await store.upload(path, blob, { contentType: type, upsert: false });
       if (error) throw new Error('ARCHIVO_INVALIDO');
       return path;
     };
+    const sufijo = keep ? '-' + Math.random().toString(36).slice(2, 8) : ''; // nombres nuevos: no pisan los guardados
+    const main = foto.files[0];
     const extras = [...fotos.files].slice(0, 4);
     const vid = video.files[0];
-    const total = 1 + extras.length + (vid ? 1 : 0);
+    const total = (main ? 1 : 0) + extras.length + (vid ? 1 : 0);
     let n = 0;
     const say = (what) => { nextBtn.textContent = `Subiendo ${what}… ${++n} de ${total}`; };
 
-    say('foto');
-    const main = await toJpeg(foto.files[0]);
-    const fotoPath = await up(`${id}/foto.${main.ext}`, main.blob, main.type);
-    const fotosPaths = [];
-    for (const [i, f] of extras.entries()) {
+    let fotoPath = keep ? keep.foto : null;
+    if (main) {
       say('foto');
-      const im = await toJpeg(f);
-      fotosPaths.push(await up(`${id}/extra-${i + 1}.${im.ext}`, im.blob, im.type));
+      const m = await toJpeg(main);
+      fotoPath = await up(`${id}/foto${sufijo}.${m.ext}`, m.blob, m.type);
     }
-    let videoPath = null;
+    let fotosPaths = keep ? keep.fotos : [];
+    if (extras.length) {
+      fotosPaths = [];
+      for (const [i, f] of extras.entries()) {
+        say('foto');
+        const im = await toJpeg(f);
+        fotosPaths.push(await up(`${id}/extra${sufijo}-${i + 1}.${im.ext}`, im.blob, im.type));
+      }
+    }
+    let videoPath = keep ? keep.video : null;
     if (vid) {
       say('vídeo');
-      videoPath = await up(`${id}/video.${VIDEO_EXT[vid.type]}`, vid, vid.type);
+      videoPath = await up(`${id}/video${sufijo}.${VIDEO_EXT[vid.type]}`, vid, vid.type);
     }
+    return { foto: fotoPath, fotos: fotosPaths, video: videoPath };
+  }
 
-    nextBtn.textContent = 'Registrando…';
+  // Los datos escritos en el formulario, tal como los recibe la base de datos
+  function datosFormulario() {
     const val = (name) => form.elements[name].value.trim();
-    const payload = {
-      id,
+    return {
       nombre: val('nombre'), apellidos: val('apellidos'), email: val('email'), telefono: val('telefono'),
       grado: val('grado'), curso: val('curso'),
       modalidad: isPair() ? 'pareja' : 'individual',
       ...(isPair() ? {
         pareja: {
           nombre: val('pareja_nombre'), apellidos: val('pareja_apellidos'), email: val('pareja_email'),
-          curso: val('pareja_curso'), grupo: val('pareja_grupo'),
+          estudios: val('pareja_estudios'), curso: val('pareja_curso'),
         },
+        pareja_acepta: $('#pareja_acepta').checked,
       } : {}),
       plato: val('plato'), resumen: val('resumen'), concepto: val('concepto'), elaboracion: val('elaboracion'),
       ingredientes: $$('.ing', ingList)
         .map((r) => ({ n: $('[name=ing_nombre]', r).value.trim(), q: $('[name=ing_cantidad]', r).value.trim(), u: $('[name=ing_unidad]', r).value }))
         .filter((i) => i.n),
       alergenos: $$('.chip-btn[aria-pressed=true]', allergenBox).map((b) => b.textContent),
-      foto: fotoPath, fotos: fotosPaths, video: videoPath,
-      acepta_bases: $('#bases').checked, acepta_privacidad: $('#privacidad').checked,
-      ...(isPair() ? { pareja_acepta: $('#pareja_acepta').checked } : {}),
     };
+  }
+
+  async function sendCandidatura() {
+    const id = newId();
+    const archivos = await subirArchivos(id, null);
+    nextBtn.textContent = 'Registrando…';
+    const payload = { id, ...datosFormulario(), ...archivos, acepta_bases: $('#bases').checked, acepta_privacidad: $('#privacidad').checked };
     const { data, error } = await sb.rpc('registrar_candidatura', { p: payload });
     if (error) throw new Error((error.message || '').trim());
     // El email de confirmación va aparte: si falla, la candidatura ya está guardada
@@ -611,22 +729,118 @@
     return data;
   }
 
+  async function saveEdit() {
+    const { token, c, keep } = edit;
+    const archivos = await subirArchivos(c.id, keep);
+    nextBtn.textContent = 'Guardando…';
+    const { data, error } = await sb.rpc('editar_candidatura', { p_token: token, p: { ...datosFormulario(), ...archivos } });
+    if (error) throw new Error((error.message || '').trim());
+    // Borra las fotos sustituidas y avisa por email de los cambios
+    sb.functions.invoke('enviar-email', { body: { tipo: 'editado', token } }).catch(() => {});
+    return { ...data, editado: true };
+  }
+
+  const seal = $('.done__seal');
+  const doneTitle = $('#doneTitle');
+  const DONE_TITLE = doneTitle.innerHTML;
   function showDone(result) {
     $('#doneDemo').hidden = !DEMO;
+    seal.hidden = false;
+    doneTitle.innerHTML = DONE_TITLE;
     const text = $('#doneText');
+    const mail = $('#doneMail');
+    mail.hidden = DEMO || !!(result && result.editado);
+    const wasEdit = !!edit;
     if (DEMO) {
       text.textContent = 'Así verá el participante la confirmación al enviar su candidatura.';
+    } else if (result && result.editado) {
+      doneTitle.textContent = 'Cambios guardados.';
+      text.textContent = `Hemos actualizado tu plato n.º ${result.numero}. Si quieres, puedes volver a cambiarlo hasta el 15 de enero con el mismo enlace del email.`;
     } else if (result && result.estado === 'lista_espera') {
-      $('#doneTitle').textContent = 'Estás en lista de espera.';
+      doneTitle.textContent = 'Estás en lista de espera.';
       text.textContent = `Las ${result.max_plazas} plazas están ocupadas. Hemos guardado tu plato y te avisaremos por email si queda una libre.`;
     } else {
       text.textContent = isPair()
         ? `Plato n.º ${result.numero} registrado. Guardad este número: es vuestra referencia en el concurso. Os escribiremos a los dos emails.`
         : `Plato n.º ${result.numero} registrado. Guarda este número: es tu referencia en el concurso.`;
     }
-    try { localStorage.removeItem(DRAFT_KEY); } catch { /* nada que borrar */ }
-    resetForm();
+    if (wasEdit) {
+      endEdit();
+    } else {
+      try { localStorage.removeItem(DRAFT_KEY); } catch { /* nada que borrar */ }
+      resetForm();
+    }
     showStep(5);
+  }
+
+  // Pantalla de aviso al abrir un enlace de cambios que no sirve
+  function editMessage(title, msg) {
+    endEdit();
+    seal.hidden = true;
+    $('#doneDemo').hidden = true;
+    $('#doneMail').hidden = true;
+    doneTitle.textContent = title;
+    $('#doneText').textContent = msg;
+    showStep(5);
+  }
+
+  // Carga la candidatura del enlace y la pone en el formulario
+  async function startEdit(token) {
+    editToken = token;
+    edit = null;
+    setEditUI(true);
+    editNote.textContent = 'Cargando tu candidatura…';
+    steps.forEach((s) => { s.hidden = true; });
+    fnav.hidden = true;
+    thermo.style.visibility = 'hidden';
+    let res = null;
+    try {
+      const { data, error } = await sb.functions.invoke('enviar-email', { body: { tipo: 'ver', token } });
+      if (!error) res = data;
+    } catch { /* sin conexión */ }
+    if (editToken !== token) return; // se ha salido o se ha abierto otro enlace mientras tanto
+    if (!res || !res.ok) {
+      return editMessage('Este enlace no funciona.', res && res.error === 'ENLACE_INVALIDO'
+        ? 'Puede que esté incompleto. Copia el enlace entero del email o pide uno nuevo en «Preguntas frecuentes».'
+        : 'No hemos podido cargar tu candidatura. Comprueba la conexión y vuelve a abrir el enlace.');
+    }
+    if (!res.editable) {
+      return editMessage('Ya no se puede cambiar.', res.descartada
+        ? `Esta candidatura ya no está activa. Si tienes dudas, escríbenos a ${CONTACTO}.`
+        : 'El plazo para cambiar las candidaturas terminó el 15 de enero a las 23:59.');
+    }
+    fillEdit(res.candidatura, res.urls || {});
+  }
+
+  function fillEdit(c, urls) {
+    resetForm();
+    edit = { token: editToken, c, keep: { foto: c.foto, fotos: c.fotos || [], video: c.video || null } };
+    const set = (name, v) => { const el = form.elements[name]; if (el) el.value = v == null ? '' : v; };
+    $$('input[name=modalidad]', form).forEach((r) => { r.checked = r.value === c.modalidad; });
+    ['nombre', 'apellidos', 'email', 'telefono', 'grado', 'curso', 'plato', 'resumen', 'concepto', 'elaboracion'].forEach((k) => set(k, c[k]));
+    const pa = c.pareja || {};
+    set('pareja_nombre', pa.nombre); set('pareja_apellidos', pa.apellidos); set('pareja_email', pa.email);
+    set('pareja_estudios', pa.estudios || pa.grupo); set('pareja_curso', pa.curso);
+    $('#pareja_acepta').checked = c.modalidad === 'pareja';
+    ingList.replaceChildren();
+    ((c.ingredientes || []).length ? c.ingredientes : [{}]).forEach((i) => addIngredient(i));
+    $$('.chip-btn', allergenBox).forEach((b) => b.setAttribute('aria-pressed', String((c.alergenos || []).includes(b.textContent))));
+    if (urls[c.foto]) { fotoPreview.src = urls[c.foto]; fotoPreview.hidden = false; photoPlate.classList.add('has-photo'); }
+    pintarExtras(edit.keep.fotos.map((p) => urls[p]).filter(Boolean));
+    updatePair(false);
+    $$('[data-counter]', form).forEach((i) => i._updCount && i._updCount());
+    setEditUI(true);
+    editNote.textContent = `Estás cambiando tu plato n.º ${c.numero}, «${c.plato}». Puedes hacerlo hasta el 15 de enero a las 23:59.`;
+    showStep(1);
+  }
+
+  // Sale del modo cambio y, si había un borrador de inscripción nueva, lo recupera
+  function endEdit() {
+    const had = !!edit;
+    edit = null; editToken = null;
+    try { sessionStorage.removeItem(EDIT_KEY); } catch { /* sin almacenamiento */ }
+    setEditUI(false);
+    if (had) { resetForm(); current = 1; loadDraft(); }
   }
 
   form.addEventListener('submit', async (e) => {
@@ -636,16 +850,16 @@
     submitError.hidden = true;
     let result = null;
     if (!DEMO) {
-      sending = true; nextBtn.disabled = true; prevBtn.disabled = true;
+      sending = true; nextBtn.disabled = true; prevBtn.disabled = true; sendNote.hidden = false;
       try {
-        result = await sendCandidatura();
+        result = edit ? await saveEdit() : await sendCandidatura();
       } catch (err) {
         submitError.textContent = ERRORS[err.message] || 'No se ha podido enviar. Comprueba la conexión y vuelve a intentarlo.';
         submitError.hidden = false;
         return;
       } finally {
-        sending = false; nextBtn.disabled = false; prevBtn.disabled = false;
-        nextBtn.textContent = 'Enviar mi plato';
+        sending = false; nextBtn.disabled = false; prevBtn.disabled = false; sendNote.hidden = true;
+        nextBtn.textContent = edit ? 'Guardar cambios' : 'Enviar mi plato';
       }
     }
     showDone(result);
@@ -655,15 +869,43 @@
     else location.hash = '';
   });
 
+  /* ---------- Volver a pedir el enlace de cambios (preguntas frecuentes) ---------- */
+  $('#linkForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const msg = $('#linkMsg');
+    const btn = $('#linkBtn');
+    const email = $('#linkEmail').value.trim();
+    const say = (t, bad) => { msg.textContent = t; msg.classList.toggle('is-bad', !!bad); };
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return say('Revisa el email.', true);
+    if (DEMO || !sb) return say('Versión de demostración: no se envía nada.');
+    btn.disabled = true;
+    try {
+      const { data, error } = await sb.functions.invoke('enviar-email', { body: { tipo: 'enlace', email } });
+      if (error || !data || !data.ok) throw new Error('ENLACE');
+      say(data.cerrado
+        ? 'El plazo para cambiar las candidaturas ya ha terminado.'
+        : 'Si ese email tiene un plato inscrito, te llegará el enlace en unos minutos. Mira también en spam o en Promociones.');
+    } catch {
+      say('No se ha podido enviar. Inténtalo de nuevo dentro de un rato.', true);
+    } finally { btn.disabled = false; }
+  });
+
   /* ==========================================================
      NAVEGACIÓN LANDING ↔ FORMULARIO
      ========================================================== */
   // Plazas libres y plazo, leídos de la base de datos
   let closed = false;
-  // Pone las plazas libres en el texto del inicio y en la cifra grande de debajo de los platos
+  // Pone las plazas libres en el texto del inicio, en la cifra grande de debajo de los platos y en el cierre
   function pintarPlazas(data) {
     const libres = Math.max(0, data.max_plazas - data.ocupadas);
-    if (data.abierto) $('#plazasText').textContent = libres ? `Quedan ${libres} de ${data.max_plazas} plazas` : 'Plazas completas · lista de espera';
+    if (data.abierto) {
+      $('#plazasText').textContent = libres ? `Quedan ${libres} de ${data.max_plazas} plazas` : 'Plazas completas · lista de espera';
+      const [l1, l2] = libres > 1 ? [`Quedan ${libres} plazas.`, 'Una es tuya']
+        : libres === 1 ? ['Queda 1 plaza.', 'Puede ser tuya']
+          : ['Plazas completas.', 'Queda la lista de espera'];
+      $('#closeL1').textContent = l1;
+      $('#closeL2').textContent = l2;
+    }
     if (!data.abierto && !data.aun_no) return; // ya cerrada: se queda el «80 plazas» fijo
     const n = $('#plazasN');
     n.dataset.count = libres;
@@ -698,12 +940,21 @@
 
   let onFormNow = null;
   function route() {
-    const onForm = location.hash === '#registro' && !closed;
+    // Enlace de cambios del email: se guarda en la pestaña y se quita de la barra de direcciones
+    const tk = !DEMO && sb ? tokenEnHash() : null;
+    if (tk) {
+      try { sessionStorage.setItem(EDIT_KEY, tk); } catch { /* sin almacenamiento */ }
+      history.replaceState(null, '', location.pathname + location.search + '#registro');
+      editToken = tk;
+    }
+    const onForm = location.hash === '#registro' && (!closed || !!editToken || current === 5);
+    if (!onForm && editToken) endEdit();
     landing.hidden = onForm;
     formView.hidden = !onForm;
-    if (onForm) showStep(current === 5 ? 1 : current, false);
     const changed = onForm !== onFormNow;
     onFormNow = onForm;
+    if (changed && onForm) showStep(current === 5 ? 1 : current, false);
+    if (tk || (changed && onForm && editToken && !edit)) startEdit(editToken);
     if (!changed) return;
     const sec = !onForm && location.hash.slice(1);
     if (sec && document.getElementById(sec)) requestAnimationFrame(() => { goTo(sec, false); markActive(); });

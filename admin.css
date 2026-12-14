@@ -205,3 +205,21 @@ code { padding: 1px 6px; border-radius: 6px; background: var(--paper); font-size
   .row__num, .row__who { display: none; }
   .row__tags .pill--video { display: none; }
 }
+
+/* ---------- Anterior / siguiente y avisos de la ficha ---------- */
+.d-nav { flex: none; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.d-nav__btn { font-size: 26px; padding-bottom: 3px; }
+.d-nav__btn:disabled { opacity: .35; cursor: default; }
+.d-edited { font-weight: 600; color: var(--coral-deep); }
+.d-notes .hint { margin-top: 6px; }
+.row__n { display: none; font-style: normal; font-weight: 700; color: var(--ink-3); }
+
+@media (max-width: 760px) {
+  .row__n { display: inline; }
+  .tools__actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .tools__actions #fixBtn { grid-column: 1 / -1; }
+  .tools__actions .btn { white-space: nowrap; }
+  .d-head { flex-wrap: wrap; }
+  .d-head > div { flex-basis: calc(100% - 56px); }
+  .d-nav { order: 3; width: 100%; justify-content: space-between; }
+}
