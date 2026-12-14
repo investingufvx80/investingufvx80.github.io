@@ -73,6 +73,7 @@ code { padding: 1px 6px; border-radius: 6px; background: var(--paper); font-size
 .pill--lista_espera { background: #fff4d6; color: #6b4e00; }
 .pill--descartada { background: #eceef1; color: var(--ink-3); text-decoration: line-through; }
 .pill--video { background: var(--rose); color: var(--coral-deep); }
+.pill--pareja { background: #e8edf5; color: var(--ink); }
 
 .empty { padding: 60px 24px; text-align: center; color: var(--ink-2); }
 

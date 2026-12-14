@@ -1,5 +1,5 @@
 -- ==========================================================
--- Concurso de Tapas UFV × 80 Grados · Base de datos (Supabase)
+-- Concurso de Miniplatos UFV × 80 Grados · Base de datos (Supabase)
 -- Pegar ENTERO en  SQL Editor  y pulsar  Run.  Se puede ejecutar más de una vez.
 -- ==========================================================
 
@@ -8,7 +8,7 @@ create table if not exists public.ajustes (
   id             int primary key default 1 check (id = 1),
   max_plazas     int not null default 80,
   max_finalistas int not null default 8,
-  abre           timestamptz not null default '2026-11-01 00:00:00+01',  -- abierto ya para poder probar
+  abre           timestamptz not null default '2026-12-15 00:00:00+01',
   cierra         timestamptz not null default '2027-01-15 23:59:59+01'
 );
 insert into public.ajustes (id) values (1) on conflict (id) do nothing;
@@ -44,9 +44,19 @@ create table if not exists public.candidaturas (
   acepta_privacidad boolean not null,
   notas             text not null default ''      -- notas internas de los organizadores
 );
--- Un plato por persona (las descartadas no cuentan)
+-- Participación individual o en pareja. En pareja se guardan los datos de la segunda persona:
+-- { "nombre", "apellidos", "email", "curso", "grupo" }
+alter table public.candidaturas
+  add column if not exists modalidad text not null default 'individual',
+  add column if not exists pareja    jsonb;
+alter table public.candidaturas drop constraint if exists candidaturas_modalidad_check;
+alter table public.candidaturas add constraint candidaturas_modalidad_check check (
+  (modalidad = 'individual' and pareja is null) or (modalidad = 'pareja' and jsonb_typeof(pareja) = 'object'));
+-- Un plato por persona (las descartadas no cuentan); vale también para la segunda persona de una pareja
 create unique index if not exists candidaturas_email_unico
   on public.candidaturas (lower(email)) where estado <> 'descartada';
+create unique index if not exists candidaturas_pareja_email_unico
+  on public.candidaturas (lower(pareja ->> 'email')) where estado <> 'descartada' and pareja is not null;
 
 -- ---------- Registro de emails enviados ----------
 create table if not exists public.emails (
@@ -103,6 +113,9 @@ declare
   v_numero  int;
   v_estado  text;
   campo     text;
+  v_mod     text := coalesce(nullif(p ->> 'modalidad', ''), 'individual');
+  v_pareja  jsonb;
+  v_pemail  text;
 begin
   select * into a from public.ajustes where id = 1;
   if now() < a.abre then raise exception 'AUN_NO_ABIERTO'; end if;
@@ -123,6 +136,24 @@ begin
      or jsonb_array_length(p -> 'ingredientes') > 60 then
     raise exception 'DATOS_INCOMPLETOS';
   end if;
+  -- En pareja, todos los datos de la segunda persona son obligatorios
+  if v_mod not in ('individual', 'pareja') then raise exception 'DATOS_INCOMPLETOS'; end if;
+  if v_mod = 'pareja' then
+    if jsonb_typeof(p -> 'pareja') is distinct from 'object' then raise exception 'PAREJA_INCOMPLETA'; end if;
+    foreach campo in array array['nombre', 'apellidos', 'email', 'curso', 'grupo'] loop
+      if trim(coalesce(p -> 'pareja' ->> campo, '')) = '' then raise exception 'PAREJA_INCOMPLETA'; end if;
+    end loop;
+    v_pemail := lower(trim(p -> 'pareja' ->> 'email'));
+    if v_pemail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]{2,}$' then raise exception 'PAREJA_EMAIL_INVALIDO'; end if;
+    if v_pemail = v_email then raise exception 'PAREJA_EMAIL_IGUAL'; end if;
+    if coalesce((p ->> 'pareja_acepta')::boolean, false) is not true then raise exception 'FALTA_CONSENTIMIENTO'; end if;
+    v_pareja := jsonb_build_object(
+      'nombre', left(trim(p -> 'pareja' ->> 'nombre'), 80),
+      'apellidos', left(trim(p -> 'pareja' ->> 'apellidos'), 120),
+      'email', v_pemail,
+      'curso', left(trim(p -> 'pareja' ->> 'curso'), 20),
+      'grupo', left(trim(p -> 'pareja' ->> 'grupo'), 40));
+  end if;
   if coalesce((p ->> 'acepta_bases')::boolean, false) is not true
      or coalesce((p ->> 'acepta_privacidad')::boolean, false) is not true then
     raise exception 'FALTA_CONSENTIMIENTO';
@@ -142,8 +173,13 @@ begin
 
   perform pg_advisory_xact_lock(8080);
 
-  if exists (select 1 from public.candidaturas where lower(email) = v_email and estado <> 'descartada') then
+  if exists (select 1 from public.candidaturas where estado <> 'descartada'
+             and (lower(email) = v_email or lower(pareja ->> 'email') = v_email)) then
     raise exception 'EMAIL_REPETIDO';
+  end if;
+  if v_pemail is not null and exists (select 1 from public.candidaturas where estado <> 'descartada'
+             and (lower(email) = v_pemail or lower(pareja ->> 'email') = v_pemail)) then
+    raise exception 'PAREJA_EMAIL_REPETIDO';
   end if;
 
   select count(*) into v_ocup from public.candidaturas where estado in ('recibida', 'finalista', 'ganadora');
@@ -153,7 +189,7 @@ begin
   insert into public.candidaturas (
     id, numero, estado, nombre, apellidos, email, telefono, grado, curso,
     plato, resumen, concepto, ingredientes, elaboracion, alergenos,
-    foto, fotos, video, acepta_bases, acepta_privacidad
+    foto, fotos, video, acepta_bases, acepta_privacidad, modalidad, pareja
   ) values (
     v_id, v_numero, v_estado,
     left(trim(p ->> 'nombre'), 80), left(trim(p ->> 'apellidos'), 120), v_email,
@@ -161,7 +197,7 @@ begin
     left(trim(p ->> 'plato'), 80), left(trim(p ->> 'resumen'), 160), left(trim(p ->> 'concepto'), 1200),
     p -> 'ingredientes', left(trim(p ->> 'elaboracion'), 3000),
     coalesce(array(select left(x, 40) from jsonb_array_elements_text(coalesce(p -> 'alergenos', '[]'::jsonb)) as t(x) limit 14), '{}'),
-    v_foto, v_fotos, v_video, true, true
+    v_foto, v_fotos, v_video, true, true, v_mod, v_pareja
   );
 
   return jsonb_build_object('id', v_id, 'numero', v_numero, 'estado', v_estado, 'max_plazas', a.max_plazas);

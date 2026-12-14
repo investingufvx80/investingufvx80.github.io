@@ -1,12 +1,12 @@
-"""Lista de tapas y ajustes de cada una. Es lo único que hay que tocar para añadir una tapa nueva.
+"""Lista de miniplatos y ajustes de cada uno. Es lo único que hay que tocar para añadir un miniplato nuevo.
 
   foto     nombre del archivo en trabajo/fotos (sin .jpg)
   recorte  "plato"  = recorte que conserva el plato   (modelo isnet-general-use)
            "comida" = recorte que deja solo la comida (modelo birefnet-general-lite)
-  relieve  cuánto sobresale la comida, en proporción al tamaño de la tapa (0.1 plano · 0.45 muy abultado)
+  relieve  cuánto sobresale la comida, en proporción al tamaño del miniplato (0.1 plano · 0.45 muy abultado)
   borde    cuánto se redondea el contorno hacia atrás
 """
-TAPAS = {
+MINIPLATOS = {
     "steak-tartar":    dict(foto="Steak Tartar con Gofre de Yuca",   recorte="plato",  relieve=.20, borde=.05),
     "distinto-verano": dict(foto="Distinto de verano",               recorte="plato",  relieve=.42, borde=.10),
     "huevo-trufado":   dict(foto="Huevo Trufado",                    recorte="comida", relieve=.42, borde=.12),

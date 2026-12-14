@@ -1,4 +1,4 @@
-/* Panel de organización · Concurso de Tapas UFV × 80 Grados
+/* Panel de organización · Concurso de Miniplatos UFV × 80 Grados
    Todo lo que escribe un participante se pinta siempre como texto, nunca como HTML. */
 (() => {
   'use strict';
@@ -43,6 +43,8 @@
       alergenos: n % 2 ? ['Gluten', 'Huevo'] : ['Lácteos'],
       foto: plateSvg(a, b), fotos: n % 3 === 0 ? [plateSvg(b, a), plateSvg(a, a)] : [], video: video ? 'ejemplo' : null,
       notas: '',
+      modalidad: n % 2 ? 'individual' : 'pareja',
+      pareja: n % 2 ? null : { nombre: 'Compañera', apellidos: 'de ejemplo ' + n, email: `pareja${n}@example.com`, curso, grupo: 'A' },
     });
     let rows = [
       ej(1, 'finalista', 'Croqueta líquida de cocido', 'El cocido del domingo, en un bocado.', 'Gastronomía', '3.º', '#c98a4b', '#ef544e', true),
@@ -50,7 +52,7 @@
       ej(3, 'recibida', 'Mini bao de rabo de toro', 'Guiso de siempre en pan al vapor.', 'Derecho', '4.º', '#7a4a2a', '#f3e3bd', true),
       ej(4, 'finalista', 'Gilda templada', 'La gilda, pasada por la plancha.', 'Marketing', '1.º', '#6c9a3a', '#c8362e', false),
       ej(5, 'descartada', 'Tosta de sardina ahumada', 'Mar, humo y pan de masa madre.', 'Periodismo', '2.º', '#8d939b', '#d7a163', false),
-      ej(6, 'lista_espera', 'Torrija salada de queso', 'Postre de abuela convertido en tapa.', 'Medicina', '5.º', '#e6c15a', '#fff', true),
+      ej(6, 'lista_espera', 'Torrija salada de queso', 'Postre de abuela convertido en miniplato.', 'Medicina', '5.º', '#e6c15a', '#fff', true),
     ];
     return {
       demo: true,
@@ -171,7 +173,8 @@
 
   function matches(r) {
     if (!state.q) return true;
-    const hay = [r.plato, r.nombre, r.apellidos, r.email, r.grado, r.resumen, String(r.numero)].join(' ').toLowerCase();
+    const pa = r.pareja || {};
+    const hay = [r.plato, r.nombre, r.apellidos, r.email, r.grado, r.resumen, String(r.numero), pa.nombre, pa.apellidos, pa.email, r.modalidad === 'pareja' ? 'pareja' : 'individual'].join(' ').toLowerCase();
     return state.q.split(/\s+/).every((w) => hay.includes(w));
   }
 
@@ -195,15 +198,20 @@
     empty.textContent = state.rows.length ? 'Ninguna candidatura coincide con la búsqueda o el filtro.' : 'Todavía no ha llegado ninguna candidatura. Aparecerán aquí en cuanto alguien envíe su plato.';
   }
 
+  const quienes = (r) => r.modalidad === 'pareja' && r.pareja
+    ? `${r.nombre} ${r.apellidos} y ${r.pareja.nombre} ${r.pareja.apellidos}`
+    : `${r.nombre} ${r.apellidos}`;
+
   function rowEl(r) {
     const isFinal = r.estado === 'finalista' || r.estado === 'ganadora';
     return h('article', { class: 'row' },
       h('button', { class: 'row__main', type: 'button', onclick: () => openDetail(r.id) },
         h('img', { class: 'row__thumb', src: state.urls[r.foto] || '', alt: '', loading: 'lazy' }),
         h('span', { class: 'row__num' }, 'n.º ' + r.numero),
-        h('span', { class: 'row__dish' }, h('strong', null, r.plato), h('span', null, `${r.nombre} ${r.apellidos}`)),
+        h('span', { class: 'row__dish' }, h('strong', null, r.plato), h('span', null, quienes(r))),
         h('span', { class: 'row__who' }, r.grado, h('span', null, r.curso + ' · ' + fecha(r.creado))),
         h('span', { class: 'row__tags' },
+          r.modalidad === 'pareja' && h('span', { class: 'pill pill--pareja' }, 'Pareja'),
           r.video && h('span', { class: 'pill pill--video' }, 'Vídeo'),
           r.estado !== 'recibida' && h('span', { class: 'pill pill--' + r.estado }, ESTADOS[r.estado]))),
       h('button', {
@@ -296,11 +304,17 @@
       sec('Ingredientes', h('table', { class: 'd-ings' }, h('tbody', null, ...(r.ingredientes || []).map((i) => h('tr', null, h('td', null, i.n), h('td', null, `${i.q || ''} ${i.u || ''}`.trim())))))),
       sec('Elaboración', h('p', null, r.elaboracion)),
       sec('Alérgenos', (r.alergenos || []).length ? h('div', { class: 'd-chips' }, ...r.alergenos.map((a) => h('span', { class: 'pill' }, a))) : h('p', { class: 'hint' }, 'No ha marcado ninguno.')),
-      sec('Participante', h('dl', { class: 'd-facts' },
+      sec(r.modalidad === 'pareja' ? 'Participante que inscribe' : 'Participante', h('dl', { class: 'd-facts' },
+        h('dt', null, 'Modalidad'), h('dd', null, r.modalidad === 'pareja' ? 'En pareja' : 'Individual'),
         h('dt', null, 'Nombre'), h('dd', null, `${r.nombre} ${r.apellidos}`),
         h('dt', null, 'Email'), h('dd', null, r.email),
         h('dt', null, 'Teléfono'), h('dd', null, r.telefono),
         h('dt', null, 'Estudios'), h('dd', null, `${r.grado} · ${r.curso}`))),
+      r.modalidad === 'pareja' && r.pareja && sec('Su pareja', h('dl', { class: 'd-facts' },
+        h('dt', null, 'Nombre'), h('dd', null, `${r.pareja.nombre} ${r.pareja.apellidos}`),
+        h('dt', null, 'Email'), h('dd', null, r.pareja.email),
+        h('dt', null, 'Curso'), h('dd', null, r.pareja.curso),
+        h('dt', null, 'Grupo'), h('dd', null, r.pareja.grupo))),
       h('section', { class: 'd-sec d-notes' }, h('h3', null, h('label', { for: 'dNotes' }, 'Notas internas')), notes),
       sec('Emails enviados', mails.length
         ? h('ul', { class: 'd-mails' }, ...mails.map((m) => h('li', null, h('span', null, m.asunto || m.tipo), h('span', { class: m.estado === 'enviado' ? '' : 'bad' }, `${m.estado === 'enviado' ? 'Enviado' : 'Error'} · ${fecha(m.creado)}`))))
@@ -314,9 +328,10 @@
      EXPORTAR
      ========================================================== */
   $('#exportBtn').addEventListener('click', () => {
-    const cols = ['numero', 'estado', 'creado', 'nombre', 'apellidos', 'email', 'telefono', 'grado', 'curso', 'plato', 'resumen', 'concepto', 'ingredientes', 'elaboracion', 'alergenos', 'video', 'notas'];
+    const cols = ['numero', 'estado', 'creado', 'modalidad', 'nombre', 'apellidos', 'email', 'telefono', 'grado', 'curso',
+      'pareja_nombre', 'pareja_apellidos', 'pareja_email', 'pareja_curso', 'pareja_grupo', 'plato', 'resumen', 'concepto', 'ingredientes', 'elaboracion', 'alergenos', 'video', 'notas'];
     const cell = (r, c) => {
-      let v = r[c];
+      let v = c.startsWith('pareja_') ? (r.pareja || {})[c.slice(7)] : r[c];
       if (c === 'ingredientes') v = (v || []).map((i) => `${i.n} (${`${i.q || ''} ${i.u || ''}`.trim()})`).join('; ');
       else if (c === 'alergenos') v = (v || []).join('; ');
       else if (c === 'video') v = v ? 'sí' : 'no';
@@ -326,7 +341,7 @@
       return '"' + v.replace(/"/g, '""') + '"';
     };
     const csv = '﻿' + [cols.join(';'), ...state.rows.map((r) => cols.map((c) => cell(r, c)).join(';'))].join('\r\n');
-    const a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'candidaturas-concurso-tapas.csv' });
+    const a = h('a', { href: URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })), download: 'candidaturas-concurso-miniplatos.csv' });
     document.body.append(a); a.click(); a.remove();
     toast(`Exportadas ${state.rows.length} candidaturas.`);
   });
@@ -341,18 +356,21 @@
     ['activas', 'Todas las candidaturas con plaza', (r) => EN_PLAZA.includes(r.estado)],
   ];
   const TEMPLATES = {
-    finalistas: ['Tu plato es finalista del Concurso de Tapas UFV',
-      'Hola {{nombre}}:\n\nEl jurado de 80 Grados ha elegido «{{plato}}» como uno de los 8 platos finalistas.\n\nLa final en directo será el [FECHA] a las [HORA] en [LUGAR]. Cocinarás tu plato delante del jurado; te escribiremos con los detalles de material e ingredientes.\n\nConfírmanos tu asistencia respondiendo a este email.\n\nEnhorabuena,\nInvesting UFV × 80 Grados'],
-    no_finalistas: ['Gracias por participar en el Concurso de Tapas UFV',
-      'Hola {{nombre}}:\n\nGracias por presentar «{{plato}}». Esta vez no ha sido seleccionado entre los 8 finalistas, pero el jurado ha valorado cada propuesta.\n\nTe esperamos en la final en directo: [FECHA], [LUGAR].\n\nInvesting UFV × 80 Grados'],
+    finalistas: ['Tu plato es finalista del Concurso de Miniplatos UFV',
+      'Hola {{nombre}}:\n\nEl jurado de 80 Grados ha elegido «{{plato}}» como uno de los 8 miniplatos finalistas.\n\nLa final en directo será el 2 de febrero a las [HORA] en las cocinas centrales de 80 Grados: [DIRECCIÓN]. Cocinarás y emplatarás tu miniplato delante del jurado. 80 Grados pone las herramientas de cocina y la vajilla; los ingredientes los traes tú. Puedes traer hechas algunas elaboraciones, como una salsa, pero el grueso del plato se cocina en directo.\n\nConfírmanos tu asistencia respondiendo a este email.\n\nEnhorabuena,\nInvesting UFV × 80 Grados'],
+    no_finalistas: ['Gracias por participar en el Concurso de Miniplatos UFV',
+      'Hola {{nombre}}:\n\nGracias por presentar «{{plato}}». Esta vez no ha sido seleccionado entre los 8 finalistas, pero el jurado ha valorado cada propuesta.\n\nLa final se emitirá en directo por Instagram el 2 de febrero. ¡No te la pierdas!\n\nInvesting UFV × 80 Grados'],
     espera: ['Tu plato sigue en lista de espera', 'Hola {{nombre}}:\n\n«{{plato}}» sigue en lista de espera. Te avisaremos si queda una plaza libre.\n\nInvesting UFV × 80 Grados'],
-    activas: ['Concurso de Tapas UFV', 'Hola {{nombre}}:\n\n[MENSAJE]\n\nInvesting UFV × 80 Grados'],
+    activas: ['Concurso de Miniplatos UFV', 'Hola {{nombre}}:\n\n[MENSAJE]\n\nInvesting UFV × 80 Grados'],
   };
   const mailer = $('#mailer');
   const mAudience = $('#mAudience'), mSubject = $('#mSubject'), mBody = $('#mBody'), mSend = $('#mSend'), mError = $('#mError');
   AUDIENCES.forEach(([k, label]) => mAudience.add(new Option(label, k)));
   const recipients = () => state.rows.filter(AUDIENCES.find((a) => a[0] === mAudience.value)[2]);
   const fill = (t, r) => t.replace(/\{\{\s*nombre\s*\}\}/g, r.nombre).replace(/\{\{\s*plato\s*\}\}/g, r.plato);
+  // En las candidaturas en pareja el email llega a las dos personas
+  const people = (rows) => rows.reduce((n, r) => n + (r.modalidad === 'pareja' && r.pareja ? 2 : 1), 0);
+  const personasTxt = (n) => `${n} ${n === 1 ? 'persona' : 'personas'}`;
   let armed = false;
 
   function refreshMailer() {
@@ -360,7 +378,7 @@
     armed = false;
     mError.hidden = true;
     mSend.disabled = !to.length;
-    mSend.textContent = to.length ? `Enviar a ${to.length} ${to.length === 1 ? 'persona' : 'personas'}` : 'Nadie en este grupo';
+    mSend.textContent = to.length ? `Enviar a ${personasTxt(people(to))}` : 'Nadie en este grupo';
     $('#mPreview').replaceChildren(...(to.length
       ? [h('strong', null, `Así lo recibirá ${to[0].nombre} ${to[0].apellidos}`), h('pre', null, fill(mSubject.value, to[0]) + '\n\n' + fill(mBody.value, to[0]))]
       : ['No hay nadie en este grupo todavía.']));
@@ -374,10 +392,10 @@
   mSend.addEventListener('click', async () => {
     const to = recipients();
     const fail = (msg) => { mError.textContent = msg; mError.hidden = false; armed = false; refreshSendLabel(to); };
-    const refreshSendLabel = (list) => { mSend.textContent = `Enviar a ${list.length} ${list.length === 1 ? 'persona' : 'personas'}`; };
+    const refreshSendLabel = (list) => { mSend.textContent = `Enviar a ${personasTxt(people(list))}`; };
     if (!mSubject.value.trim() || !mBody.value.trim()) return fail('Faltan el asunto o el mensaje.');
     if (/\[[A-ZÁÉÍÓÚÑ ]+\]/.test(mSubject.value + mBody.value)) return fail('Quedan datos por completar entre corchetes (por ejemplo [FECHA]).');
-    if (!armed) { armed = true; mError.hidden = true; mSend.textContent = `Confirmar envío a ${to.length}`; return; }
+    if (!armed) { armed = true; mError.hidden = true; mSend.textContent = `Confirmar envío a ${personasTxt(people(to))}`; return; }
     mSend.disabled = true; mSend.textContent = 'Enviando…';
     try {
       const res = await api.send({ tipo: 'personalizado', etiqueta: mAudience.value === 'finalistas' ? 'finalista' : 'personalizado', ids: to.map((r) => r.id), asunto: mSubject.value.trim(), cuerpo: mBody.value.trim() });

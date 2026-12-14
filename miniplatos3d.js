@@ -1,16 +1,16 @@
-/* Tapas en 3D de la portada.
-   Cada tapa es un modelo .glb de la carpeta modelos-tapas. Mientras se descarga (o si falla) se ve
+/* Miniplatos en 3D de la portada.
+   Cada miniplato es un modelo .glb de la carpeta modelos-miniplatos. Mientras se descarga (o si falla) se ve
    su imagen .webp, que ocupa exactamente el mismo sitio. La posición, el tamaño, el flotado y el
-   desenfoque los sigue poniendo styles.css: aquí solo se dibuja la tapa y se la hace girar un poco. */
+   desenfoque los sigue poniendo styles.css: aquí solo se dibuja el miniplato y se le hace girar un poco. */
 import * as THREE from './vendor/three/build/three.module.min.js';
 import { GLTFLoader } from './vendor/three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from './vendor/three/examples/jsm/libs/meshopt_decoder.module.js';
 
-const LIENZO = 1024;          // tamaño máximo, en píxeles, al que se dibuja una tapa
-const MARGEN = 1.28;          // el lienzo de cada tapa es un 28 % mayor que su caja, para que al girar no se corte
+const LIENZO = 1024;          // tamaño máximo, en píxeles, al que se dibuja un miniplato
+const MARGEN = 1.28;          // el lienzo de cada miniplato es un 28 % mayor que su caja, para que al girar no se corte
 const FOV = 22;
 
-export function iniciar({ items, hero, carpeta = 'modelos-tapas/', version = '', alProgresar = () => {} }) {
+export function iniciar({ items, hero, carpeta = 'modelos-miniplatos/', version = '', alProgresar = () => {} }) {
   const movil = matchMedia('(max-width: 760px)').matches;
   const dpr = Math.min(devicePixelRatio || 1, movil ? 1.5 : 2);
   const fps = 30;
@@ -73,7 +73,7 @@ export function iniciar({ items, hero, carpeta = 'modelos-tapas/', version = '',
     });
   }
 
-  // Solo se descargan las tapas que se ven en esta pantalla
+  // Solo se descargan los miniplatos que se ven en esta pantalla
   const cargarVisibles = () => items.forEach((it) => { if (it.canvas.clientWidth > 0) cargar(it); });
   cargarVisibles();
   let tr = 0;

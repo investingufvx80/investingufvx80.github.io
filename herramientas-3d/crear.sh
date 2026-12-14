@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crea los modelos 3D de las tapas a partir de sus fotos. Sin argumentos, todas; o solo las que se indiquen:
+# Crea los modelos 3D de los miniplatos a partir de sus fotos. Sin argumentos, todos; o solo los que se indiquen:
 #   bash herramientas-3d/crear.sh huevo-trufado croquetas
 set -e
 cd "$(dirname "$0")"

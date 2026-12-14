@@ -8,7 +8,7 @@ from PIL import Image, ImageFilter
 from scipy import ndimage as ndi
 import onnxruntime as ort
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from tapas import TAPAS, CARPETA_RECORTE
+from miniplatos import MINIPLATOS, CARPETA_RECORTE
 
 T = pathlib.Path(__file__).resolve().parent / "trabajo"
 TEX = 1024      # lado largo de la textura
@@ -26,8 +26,8 @@ def profundidad(ses, im):
 def main():
     (T / "mapas").mkdir(exist_ok=True)
     ses = ort.InferenceSession(str(T / "depth_small.onnx"), providers=["CPUExecutionProvider"])
-    for slug in (sys.argv[1:] or TAPAS):
-        c = TAPAS[slug]
+    for slug in (sys.argv[1:] or MINIPLATOS):
+        c = MINIPLATOS[slug]
         media = Image.open(T / "medias" / f"{slug}.jpg").convert("RGB")
         especial = T / "especiales" / f"{slug}.png"          # recorte hecho a mano, si existe
         rec = Image.open(especial if especial.exists() else T / CARPETA_RECORTE[c["recorte"]] / f"{slug}.png").convert("RGBA")

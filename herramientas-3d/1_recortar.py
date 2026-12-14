@@ -1,13 +1,13 @@
 """Paso 1: reduce cada foto y le quita el fondo.
 Uso:  python 1_recortar.py [slug ...]
 Lee trabajo/fotos/<foto>.jpg  ->  escribe trabajo/medias/<slug>.jpg y el recorte en trabajo/recortes*/<slug>.png
-Las tapas y sus ajustes estan en tapas.py
+Los miniplatos y sus ajustes estan en miniplatos.py
 """
 import sys, pathlib
 from PIL import Image, ImageOps
 from rembg import new_session, remove
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from tapas import TAPAS, CARPETA_RECORTE
+from miniplatos import MINIPLATOS, CARPETA_RECORTE
 
 T = pathlib.Path(__file__).resolve().parent / "trabajo"
 MODELO = {"plato": "isnet-general-use", "comida": "birefnet-general-lite"}
@@ -16,8 +16,8 @@ Image.MAX_IMAGE_PIXELS = None
 def main():
     sesiones = {}
     (T / "medias").mkdir(exist_ok=True)
-    for slug in (sys.argv[1:] or TAPAS):
-        c = TAPAS[slug]
+    for slug in (sys.argv[1:] or MINIPLATOS):
+        c = MINIPLATOS[slug]
         foto = T / "fotos" / (c["foto"] + ".jpg")
         if not foto.exists():
             print("FALTA la foto", foto.name); continue

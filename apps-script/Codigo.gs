@@ -1,5 +1,5 @@
 /**
- * Envío de emails del Concurso de Tapas UFV × 80 Grados desde una cuenta de Gmail.
+ * Envío de emails del Concurso de Miniplatos UFV × 80 Grados desde una cuenta de Gmail.
  *
  * Se pega en un proyecto de Google Apps Script (script.google.com) de la cuenta que enviará
  * los correos y se publica como aplicación web:
@@ -29,7 +29,7 @@ function doPost(e) {
   if (MailApp.getRemainingDailyQuota() < 1) return responder({ ok: false, error: 'LIMITE_DIARIO' });
 
   try {
-    var mensaje = { to: String(d.para), subject: String(d.asunto), body: String(d.texto), name: 'Concurso de Tapas UFV' };
+    var mensaje = { to: String(d.para), subject: String(d.asunto), body: String(d.texto), name: 'Concurso de Miniplatos UFV' };
     if (d.html) mensaje.htmlBody = String(d.html);
     var responderA = props.getProperty('RESPONDER_A');
     if (responderA) mensaje.replyTo = responderA;

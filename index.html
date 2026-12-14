@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Concurso de Tapas UFV × 80 Grados</title>
-  <meta name="description" content="Presenta tu tapa del 1 de diciembre al 15 de enero. 80 plazas, 8 finalistas y 1 plato en la carta de 80 Grados.">
+  <title>Concurso de Miniplatos UFV × 80 Grados</title>
+  <meta name="description" content="Presenta tu miniplato, salado o dulce, solo o en pareja. Inscripción del 15 de diciembre al 15 de enero. Final en directo el 2 de febrero en las cocinas centrales de 80 Grados.">
   <meta name="theme-color" content="#ffffff">
   <!-- Quitar esta línea al lanzar el concurso para que los buscadores puedan mostrar la página -->
   <meta name="robots" content="noindex">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23EF544E'/%3E%3C/svg%3E">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -22,35 +22,92 @@
 <!-- ============ LANDING ============ -->
 <main id="landing">
 
-  <section class="hero" id="hero">
+  <!-- Menú superior. El logo de 80 Grados está en assets/logo-80.svg: sustituir ese archivo lo cambia en toda la web. -->
+  <header class="nav" id="nav">
+    <a class="nav__logo" href="#inicio" data-nav aria-label="80 Grados · Inicio"><img src="assets/logo-80.svg" alt="80 Grados" width="90" height="45"></a>
+    <button class="nav__burger" id="navBurger" type="button" aria-expanded="false" aria-controls="navMenu" aria-label="Abrir el menú">
+      <span aria-hidden="true"></span><span aria-hidden="true"></span>
+    </button>
+    <nav class="nav__menu" id="navMenu" aria-label="Secciones">
+      <a class="nav__link" href="#inicio" data-nav data-sec="inicio">Inicio</a>
+      <a class="nav__link" href="#rubrica" data-nav data-sec="rubrica">Rúbrica de evaluación</a>
+      <a class="btn btn--primary nav__cta" href="#registro" data-short="Inscripción">
+        Inscripción
+        <span class="btn__arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </a>
+    </nav>
+  </header>
+
+  <section class="hero" id="inicio">
     <div class="hero__bg" aria-hidden="true"></div>
     <div class="plate" aria-hidden="true"></div>
     <div class="scene" id="scene" aria-hidden="true"></div>
 
-    <header class="brand">
-      <span class="brand__investing" role="img" aria-label="Investing UFV, Sociedad de Alumnos"></span>
-      <span class="brand__x" aria-hidden="true">×</span>
-      <img class="brand__80" src="assets/logo-80.png" alt="80 Grados" width="300" height="154">
-    </header>
-
     <div class="hero__content">
-      <p class="eyebrow">Concurso de tapas UFV</p>
+      <p class="eyebrow">Concurso de miniplatos UFV</p>
       <h1>De tu cocina<br>a la carta<span class="dot">.</span></h1>
-      <p class="lead">Presenta tu tapa. La ganadora, a la carta de 80&nbsp;Grados.</p>
+      <p class="lead">Crea un miniplato, salado o dulce, solo o en pareja. El ganador entra en la carta de 80&nbsp;Grados.</p>
       <a class="btn btn--primary btn--xl" id="heroCta" href="#registro">
         Registrar mi plato
         <span class="btn__arrow" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
       </a>
-      <p class="meta"><span class="deg" aria-hidden="true"></span>1 dic – 15 ene<span class="sep" aria-hidden="true">·</span><span id="plazasText">80 plazas</span></p>
+      <p class="meta"><span class="deg" aria-hidden="true"></span>15 dic – 15 ene<span class="sep" aria-hidden="true">·</span><span id="plazasText">80 plazas</span></p>
+      <p class="hero__org">
+        <span>Un concurso de</span>
+        <span class="brand__investing" role="img" aria-label="Investing UFV, Sociedad de Alumnos"></span>
+        <span class="brand__x" aria-hidden="true">×</span>
+        <img class="brand__80" src="assets/logo-80.svg" alt="80 Grados" width="60" height="30">
+      </p>
     </div>
-    <p class="load3d" id="load3d" role="status" hidden><span class="load3d__spin" aria-hidden="true"></span>Cargando tapas en 3D…</p>
+    <p class="load3d" id="load3d" role="status" hidden><span class="load3d__spin" aria-hidden="true"></span>Cargando los platos en 3D…</p>
   </section>
 
   <section class="count" aria-label="El concurso en cifras">
     <div class="count__grid">
-      <div class="count__item"><span class="count__n" data-count="80">80</span><span class="count__l">platos</span></div>
+      <div class="count__item"><span class="count__n" data-count="80">80</span><span class="count__l">plazas</span></div>
       <div class="count__item"><span class="count__n" data-count="8">8</span><span class="count__l">finalistas</span></div>
       <div class="count__item count__item--win"><span class="count__n" data-count="1">1</span><span class="count__l">en la carta</span></div>
+    </div>
+  </section>
+
+  <!-- Cómo se participa -->
+  <section class="sec" aria-labelledby="partTitle">
+    <div class="sec__head" data-reveal>
+      <p class="eyebrow">Así se participa</p>
+      <h2 class="sec__title" id="partTitle">Tu miniplato, a tu manera<span class="dot">.</span></h2>
+      <p class="sec__lead">Sin formatos cerrados: tú eliges con quién cocinas y qué tipo de plato presentas.</p>
+    </div>
+    <div class="pick">
+      <div class="pick__group" data-reveal>
+        <p class="pick__label">¿Con quién?</p>
+        <div class="pick__cards">
+          <article class="card">
+            <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="10.5" r="5"/><path d="M6.5 27c.8-5.4 4.6-8.5 9.5-8.5s8.7 3.1 9.5 8.5"/></svg></span>
+            <h3>Individual</h3>
+            <p>Tu idea, tu receta y tu nombre en el plato.</p>
+          </article>
+          <article class="card">
+            <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="4.2"/><circle cx="22" cy="12.5" r="3.6"/><path d="M3.5 26.5c.7-4.7 3.6-7.4 7.5-7.4s6.8 2.7 7.5 7.4"/><path d="M19.5 19.6c.8-.3 1.6-.4 2.5-.4 3.4 0 5.9 2.3 6.5 6.4"/></svg></span>
+            <h3>En pareja</h3>
+            <p>Dos cabezas, un plato. Una sola candidatura para los dos.</p>
+          </article>
+        </div>
+      </div>
+      <div class="pick__group" data-reveal>
+        <p class="pick__label">¿Salado o dulce?</p>
+        <div class="pick__cards">
+          <article class="card">
+            <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h24c0 6-5 10-12 10S4 23 4 17z"/><path d="M11 13c0-2 1.5-2.5 1.5-4.5M16 13c0-2 1.5-2.5 1.5-4.5M21 13c0-2 1.5-2.5 1.5-4.5"/></svg></span>
+            <h3>Salado</h3>
+            <p>Del guiso de casa a una idea que nadie ha probado.</p>
+          </article>
+          <article class="card">
+            <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20h22l-2 7H7z"/><path d="M7 20c0-5 4-9 9-9s9 4 9 9"/><path d="M16 11V7.5"/><circle cx="16" cy="5.5" r="2"/></svg></span>
+            <h3>Dulce</h3>
+            <p>Un postre en miniatura con todo el sabor.</p>
+          </article>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -63,21 +120,162 @@
       </li>
       <li>
         <span class="steps__temp">40°</span>
-        <div><h3>Selección</h3><p>El jurado de 80 Grados elige 8 platos.</p></div>
+        <div><h3>Selección</h3><p>El jurado de 80 Grados elige 8 miniplatos.</p></div>
       </li>
       <li>
         <span class="steps__temp">60°</span>
-        <div><h3>Final en directo</h3><p>Los 8 finalistas cocinan en el I+D de 80 Grados.</p></div>
+        <div><h3>Final en directo</h3><p>Los 8 finalistas cocinan en las cocinas centrales de 80 Grados.</p></div>
       </li>
       <li>
         <span class="steps__temp">80°</span>
-        <div><h3>En la carta</h3><p>El plato ganador se desarrolla en el I+D de 80 Grados.</p></div>
+        <div><h3>En la carta</h3><p>El ganador se desarrolla con el equipo de I+D de 80 Grados.</p></div>
       </li>
     </ol>
     <ul class="chips">
-      <li>1 dic – 15 ene</li>
-      <li>0,10 ECTS para todos los participantes</li>
+      <li>0,10 ECTS por participar</li>
     </ul>
+  </section>
+
+  <!-- Fechas -->
+  <section class="sec" aria-labelledby="datesTitle">
+    <div class="sec__head" data-reveal>
+      <p class="eyebrow">Fechas</p>
+      <h2 class="sec__title" id="datesTitle">Apúntalo en la agenda<span class="dot">.</span></h2>
+    </div>
+    <ol class="timeline" data-reveal>
+      <li class="timeline__item">
+        <span class="timeline__date"><strong>15</strong> dic</span>
+        <h3>Abre la inscripción</h3>
+        <p>Registra tu miniplato con fotos y la receta.</p>
+      </li>
+      <li class="timeline__item">
+        <span class="timeline__date"><strong>15</strong> ene</span>
+        <h3>Cierra la inscripción</h3>
+        <p>Después, el jurado elige los 8 finalistas y os avisamos por email.</p>
+      </li>
+      <li class="timeline__item timeline__item--final">
+        <span class="timeline__date"><strong>2</strong> feb</span>
+        <h3>La gran final</h3>
+        <p>En directo, en las cocinas centrales de 80 Grados.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- La final -->
+  <section class="final" aria-labelledby="finalTitle">
+    <div class="final__in">
+      <div class="final__head" data-reveal>
+        <p class="eyebrow">La final · 2 de febrero</p>
+        <h2 class="sec__title" id="finalTitle">Ocho cocinas,<br>un ganador<span class="dot">.</span></h2>
+        <p class="sec__lead">Los finalistas cocinan y emplatan su miniplato en directo, delante del jurado, en las cocinas centrales de 80&nbsp;Grados.</p>
+      </div>
+      <ul class="final__grid">
+        <li class="fact" data-reveal>
+          <span class="fact__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V10l8-6 8 6v11"/><path d="M9 21v-6h6v6"/></svg></span>
+          <h3>Dónde</h3>
+          <p>En las cocinas centrales de 80 Grados. La dirección exacta os llega por email.</p>
+        </li>
+        <li class="fact" data-reveal>
+          <span class="fact__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20c.5-3.6 2.8-5.6 6-5.6s5.5 2 6 5.6M15.5 14.6c3 0 5 1.8 5.5 5.4"/></svg></span>
+          <h3>El jurado</h3>
+          <p>Los fundadores de 80 Grados y especialistas de su equipo de I+D.</p>
+        </li>
+        <li class="fact" data-reveal>
+          <span class="fact__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v7a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V3M8 12v9"/><path d="M17 21V3c-2 1.5-3 4-3 7v3h3"/></svg></span>
+          <h3>Lo pone 80 Grados</h3>
+          <p>Todas las herramientas de cocina que necesites y la vajilla para emplatar.</p>
+        </li>
+        <li class="fact" data-reveal>
+          <span class="fact__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.4 12H6.4z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span>
+          <h3>Lo traes tú</h3>
+          <p>Los ingredientes de tu miniplato.</p>
+        </li>
+        <li class="fact" data-reveal>
+          <span class="fact__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h8M9 3v4l-4 6a5 5 0 0 0 4.3 7.5h5.4A5 5 0 0 0 19 13l-4-6V3"/></svg></span>
+          <h3>De casa, solo lo justo</h3>
+          <p>Puedes traer elaboraciones hechas, como una salsa, pero el grueso del plato se cocina y se emplata en directo.</p>
+        </li>
+        <li class="fact" data-reveal>
+          <span class="fact__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg></span>
+          <h3>En directo</h3>
+          <p>La final se emite por Instagram y se graba. Puedes venir con hasta dos acompañantes.</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Rúbrica de evaluación -->
+  <section class="sec rubric" id="rubrica" aria-labelledby="rubricTitle">
+    <div class="sec__head" data-reveal>
+      <p class="eyebrow">Rúbrica de evaluación</p>
+      <h2 class="sec__title" id="rubricTitle">Qué busca el jurado<span class="dot">.</span></h2>
+      <p class="sec__lead">Dos momentos, dos maneras de puntuar. Así sabrás en qué fijarte desde el primer boceto.</p>
+    </div>
+
+    <div class="rubric__block" data-reveal>
+      <div class="rubric__tag"><span>1</span>Selección de finalistas</div>
+      <div class="viab">
+        <div class="viab__main">
+          <h3>Viabilidad</h3>
+          <p class="viab__motto">Menos es más.</p>
+          <p>Lo primero que mira el jurado es que tu miniplato pueda servirse de verdad en un restaurante: que su coste no sea elevado y que su elaboración no sea compleja.</p>
+          <p>80 Grados apuesta por platos sin complicaciones innecesarias y a precios asequibles. Un plato viable para ellos es justo de ese estilo.</p>
+          <ul class="viab__keys">
+            <li>Coste contenido</li>
+            <li>Elaboración sencilla</li>
+          </ul>
+        </div>
+        <div class="viab__side">
+          <article class="crit">
+            <h3>Creatividad</h3>
+            <p>Una idea propia, con algo que sorprenda en el primer bocado.</p>
+          </article>
+          <article class="crit">
+            <h3>Presentación</h3>
+            <p>Cómo entra por los ojos: emplatado, color y la foto que nos envías.</p>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="rubric__block" data-reveal>
+      <div class="rubric__tag"><span>2</span>Evaluación de la final</div>
+      <div class="score" id="score">
+        <figure class="donut">
+          <svg viewBox="0 0 200 200" role="img" aria-labelledby="donutTitle">
+            <title id="donutTitle">Cuatro criterios con el mismo peso: presentación, sabor, complejidad y coste, un 25 % cada uno.</title>
+            <circle class="donut__track" cx="100" cy="100" r="76"/>
+            <circle class="donut__seg donut__seg--1" cx="100" cy="100" r="76" pathLength="100"/>
+            <circle class="donut__seg donut__seg--2" cx="100" cy="100" r="76" pathLength="100"/>
+            <circle class="donut__seg donut__seg--3" cx="100" cy="100" r="76" pathLength="100"/>
+            <circle class="donut__seg donut__seg--4" cx="100" cy="100" r="76" pathLength="100"/>
+          </svg>
+          <figcaption class="donut__label"><strong>4 × 25 %</strong><span>mismo peso</span></figcaption>
+        </figure>
+        <ul class="bars">
+          <li class="bar bar--1">
+            <div class="bar__top"><h3>Presentación</h3><span>25 %</span></div>
+            <div class="bar__track"><span class="bar__fill"></span></div>
+            <p>Emplatado, color y acabado del plato terminado.</p>
+          </li>
+          <li class="bar bar--2">
+            <div class="bar__top"><h3>Sabor</h3><span>25 %</span></div>
+            <div class="bar__track"><span class="bar__fill"></span></div>
+            <p>Equilibrio, punto de cocción y que apetezca repetir.</p>
+          </li>
+          <li class="bar bar--3">
+            <div class="bar__top"><h3>Complejidad</h3><span>25 %</span></div>
+            <div class="bar__track"><span class="bar__fill"></span></div>
+            <p>Que se pueda elaborar con soltura en la cocina de un restaurante.</p>
+          </li>
+          <li class="bar bar--4">
+            <div class="bar__top"><h3>Coste</h3><span>25 %</span></div>
+            <div class="bar__track"><span class="bar__fill"></span></div>
+            <p>Que el coste por ración permita un precio asequible.</p>
+          </li>
+        </ul>
+      </div>
+    </div>
   </section>
 
   <section class="close">
@@ -91,7 +289,12 @@
   </section>
 
   <footer class="foot">
-    <p>Investing UFV · Sociedad de Alumnos <span aria-hidden="true">×</span> 80 Grados</p>
+    <div class="foot__brands">
+      <img class="foot__80" src="assets/logo-80.svg" alt="80 Grados" width="80" height="40">
+      <span class="brand__x" aria-hidden="true">×</span>
+      <span class="brand__investing" role="img" aria-label="Investing UFV, Sociedad de Alumnos"></span>
+    </div>
+    <p class="foot__info">Concurso de miniplatos UFV · Inscripción del 15 de diciembre al 15 de enero · Final el 2 de febrero</p>
     <p class="foot__links"><a href="bases.html">Bases del concurso</a><a href="privacidad.html">Privacidad</a></p>
   </footer>
 
@@ -118,6 +321,26 @@
       <h2 class="step__title" tabindex="-1">Tú</h2>
       <p class="step__hint">Para saber quién cocina.</p>
 
+      <div class="field field--group" id="modalidadField">
+        <span class="label" id="modalidadLabel">¿Cómo participas?</span>
+        <div class="seg" role="radiogroup" aria-labelledby="modalidadLabel" aria-required="true">
+          <label class="seg__opt">
+            <input type="radio" name="modalidad" value="individual">
+            <span class="seg__box">
+              <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="10.5" r="5"/><path d="M6.5 27c.8-5.4 4.6-8.5 9.5-8.5s8.7 3.1 9.5 8.5"/></svg>
+              <strong>Individual</strong><small>Solo tú</small>
+            </span>
+          </label>
+          <label class="seg__opt">
+            <input type="radio" name="modalidad" value="pareja">
+            <span class="seg__box">
+              <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="4.2"/><circle cx="22" cy="12.5" r="3.6"/><path d="M3.5 26.5c.7-4.7 3.6-7.4 7.5-7.4s6.8 2.7 7.5 7.4"/><path d="M19.5 19.6c.8-.3 1.6-.4 2.5-.4 3.4 0 5.9 2.3 6.5 6.4"/></svg>
+              <strong>En pareja</strong><small>Dos personas, un plato</small>
+            </span>
+          </label>
+        </div>
+      </div>
+
       <div class="row2">
         <div class="field"><label for="nombre">Nombre</label><input id="nombre" name="nombre" autocomplete="given-name" required></div>
         <div class="field"><label for="apellidos">Apellidos</label><input id="apellidos" name="apellidos" autocomplete="family-name" required></div>
@@ -132,12 +355,35 @@
           </select>
         </div>
       </div>
+
+      <!-- Solo para parejas: oculto, sin validar y sin enviar si se elige Individual -->
+      <div class="pair" id="pairBlock" aria-hidden="true" inert>
+        <div class="pair__in">
+          <fieldset class="pair__card" id="pairFields" disabled>
+            <legend class="pair__title">Tu pareja</legend>
+            <p class="pair__hint">Necesitamos sus datos para inscribiros juntos. Le escribiremos también a su email.</p>
+            <div class="row2">
+              <div class="field"><label for="pareja_nombre">Nombre</label><input id="pareja_nombre" name="pareja_nombre" autocomplete="off" required></div>
+              <div class="field"><label for="pareja_apellidos">Apellidos</label><input id="pareja_apellidos" name="pareja_apellidos" autocomplete="off" required></div>
+            </div>
+            <div class="field"><label for="pareja_email">Email</label><input id="pareja_email" name="pareja_email" type="email" inputmode="email" autocomplete="off" placeholder="su@email.com" required></div>
+            <div class="row2">
+              <div class="field"><label for="pareja_curso">Curso</label>
+                <select id="pareja_curso" name="pareja_curso" required>
+                  <option value="">Elige</option><option>1.º</option><option>2.º</option><option>3.º</option><option>4.º</option><option>5.º</option><option>6.º</option><option>Máster</option>
+                </select>
+              </div>
+              <div class="field"><label for="pareja_grupo">Grupo</label><input id="pareja_grupo" name="pareja_grupo" autocomplete="off" placeholder="Ej. ADE A" required></div>
+            </div>
+          </fieldset>
+        </div>
+      </div>
     </div>
 
     <div class="step" data-step="2" hidden>
       <p class="eyebrow">Paso 2 de 4</p>
       <h2 class="step__title" tabindex="-1">Tu plato</h2>
-      <p class="step__hint">Formato tapa. Cuéntalo en pocas palabras.</p>
+      <p class="step__hint">Formato miniplato, salado o dulce. Cuéntalo en pocas palabras.</p>
 
       <div class="field"><label for="plato">Nombre del plato</label><input id="plato" name="plato" maxlength="60" required></div>
       <div class="field">
@@ -153,7 +399,7 @@
     <div class="step" data-step="3" hidden>
       <p class="eyebrow">Paso 3 de 4</p>
       <h2 class="step__title" tabindex="-1">La receta</h2>
-      <p class="step__hint">Ingredientes para una tapa y cómo se hace.</p>
+      <p class="step__hint">Ingredientes para un miniplato y cómo se hace.</p>
 
       <div class="field field--group" id="ingField">
         <span class="label">Ingredientes y cantidades</span>
@@ -211,6 +457,7 @@
       <div class="field field--group" id="legalField">
         <label class="check"><input type="checkbox" id="bases" name="bases"><span>He leído y acepto las <a href="bases.html" target="_blank" rel="noopener">bases del concurso</a>.</span></label>
         <label class="check"><input type="checkbox" id="privacidad" name="privacidad"><span>Acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
+        <label class="check" id="pairConsent" hidden><input type="checkbox" id="pareja_acepta" name="pareja_acepta"><span>Mi pareja conoce y acepta las bases y la política de privacidad, y está de acuerdo en participar conmigo.</span></label>
       </div>
       <p class="form-error" id="submitError" role="alert" hidden></p>
     </div>
@@ -235,8 +482,8 @@
 </section>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js?v=5"></script>
-<script src="art.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="config.js?v=6"></script>
+<script src="art.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

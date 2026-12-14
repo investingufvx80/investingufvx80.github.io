@@ -1,4 +1,4 @@
-/* Concurso de Tapas UFV × 80 Grados */
+/* Concurso de Miniplatos UFV × 80 Grados */
 (() => {
   'use strict';
 
@@ -23,9 +23,9 @@
   const { defs: SCENE_DEFS, art: ART } = window.SCENE_ART;
   $("#sceneDefs").innerHTML = `<defs>${SCENE_DEFS}</defs>`;
 
-  // Tapas de 80 Grados. a: proporción ancho/alto de su imagen · k: cuánto gira (1 = normal)
-  // Cada una tiene en la carpeta modelos-tapas su modelo 3D (.glb) y su imagen (.webp)
-  const TAPAS = {
+  // Miniplatos de 80 Grados. a: proporción ancho/alto de su imagen · k: cuánto gira (1 = normal)
+  // Cada uno tiene en la carpeta modelos-miniplatos su modelo 3D (.glb) y su imagen (.webp)
+  const MINIPLATOS = {
     'steak-tartar':    { a: 1.232, k: 1 },
     'distinto-verano': { a: .770,  k: .6 },
     'huevo-trufado':   { a: .892,  k: .9 },
@@ -42,7 +42,7 @@
     'blanco-limon':    { a: 1.210, k: .7 },
   };
 
-  // t: tapa (o 'pepper', el grano de pimienta) · d: [x %, y %, ancho] en escritorio · m: lo mismo en móvil (sin m = solo escritorio)
+  // t: miniplato (o 'pepper', el grano de pimienta) · d: [x %, y %, ancho] en escritorio · m: lo mismo en móvil (sin m = solo escritorio)
   // r: rotación · z: profundidad (más = más cerca, se mueve más) · b: desenfoque · o: opacidad
   const SCENE = [
     { t: 'raviolis',        d: [3, 22, 300],  m: [-1, 35, 150], r: 18,  z: 1.5, b: 7, o: .9 },
@@ -66,9 +66,9 @@
     { t: 'pepper',  d: [62, 24, 6],   z: .3, b: 1 },
   ];
   const V3D = '?v=5';      // cambiar el número al sustituir un modelo, para que los navegadores lo vuelvan a descargar
-  const tapas3d = [];      // las tapas que se dibujan en 3D (las muy desenfocadas se quedan en imagen)
+  const miniplatos3d = [];      // los miniplatos que se dibujan en 3D (los muy desenfocados se quedan en imagen)
 
-  const hero = $('#hero');
+  const hero = $('#inicio');
   const scene = $('#scene');
 
   SCENE.forEach((o, i) => {
@@ -86,11 +86,11 @@
     set('--dur', (6.5 + ((i * 1.7) % 5)).toFixed(1) + 's');
     set('--delay', (-((i * 1.3) % 7)).toFixed(1) + 's');
     set('--i', i);
-    const tapa = TAPAS[o.t];
-    if (tapa) {
-      el.innerHTML = `<div class="obj__float"><div class="obj__art obj__art--tapa" style="aspect-ratio:${tapa.a}">`
-        + `<img src="modelos-tapas/${o.t}.webp${V3D}" alt="" decoding="async" draggable="false"><canvas></canvas></div></div>`;
-      if (!(o.b >= 5)) tapas3d.push({ slug: o.t, caja: $('.obj__art', el), canvas: $('canvas', el), giro: tapa.k, fase: i * 1.9 });
+    const mini = MINIPLATOS[o.t];
+    if (mini) {
+      el.innerHTML = `<div class="obj__float"><div class="obj__art obj__art--miniplato" style="aspect-ratio:${mini.a}">`
+        + `<img src="modelos-miniplatos/${o.t}.webp${V3D}" alt="" decoding="async" draggable="false"><canvas></canvas></div></div>`;
+      if (!(o.b >= 5)) miniplatos3d.push({ slug: o.t, caja: $('.obj__art', el), canvas: $('canvas', el), giro: mini.k, fase: i * 1.9 });
     } else {
       el.innerHTML = `<div class="obj__float"><div class="obj__art">${ART[o.t]}</div></div>`;
     }
@@ -124,10 +124,10 @@
     }, { passive: true });
   }
 
-  // Tapas en 3D: se descargan cuando la página ya está pintada. Mientras tanto (y si algo falla) se ven sus imágenes.
+  // Miniplatos en 3D: se descargan cuando la página ya está pintada. Mientras tanto (y si algo falla) se ven sus imágenes.
   // No se cargan si el usuario pide menos movimiento o ahorro de datos, ni con ?sin3d en la dirección.
   const ahorro = navigator.connection && navigator.connection.saveData;
-  if (!reduceMotion && !ahorro && !/[?&]sin3d\b/.test(location.search) && tapas3d.length) {
+  if (!reduceMotion && !ahorro && !/[?&]sin3d\b/.test(location.search) && miniplatos3d.length) {
     const aviso = $('#load3d');
     let visible = 0;
     const alProgresar = (hechos, total) => {
@@ -135,8 +135,8 @@
     };
     const arrancar = () => {
       visible = setTimeout(() => { aviso.hidden = false; requestAnimationFrame(() => aviso.classList.add('is-on')); }, 350);
-      import('./tapas3d.js' + V3D)
-        .then((m) => m.iniciar({ items: tapas3d, hero, version: V3D, alProgresar }))
+      import('./miniplatos3d.js' + V3D)
+        .then((m) => m.iniciar({ items: miniplatos3d, hero, version: V3D, alProgresar }))
         .catch(() => alProgresar(1, 1));
     };
     if (document.readyState === 'complete') arrancar();
@@ -177,6 +177,72 @@
     io2.observe($('#closeCard'));
   }
 
+  /* ==========================================================
+     MENÚ SUPERIOR
+     ========================================================== */
+  const nav = $('#nav');
+  const burger = $('#navBurger');
+  const navMenu = $('#navMenu');
+  const NAV_HEIGHT = () => nav.offsetHeight + 8;
+  const setMenu = (open) => {
+    nav.classList.toggle('is-open', open);
+    burger.setAttribute('aria-expanded', String(open));
+    burger.setAttribute('aria-label', open ? 'Cerrar el menú' : 'Abrir el menú');
+  };
+  burger.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && nav.classList.contains('is-open')) { setMenu(false); burger.focus(); }
+  });
+  document.addEventListener('click', (e) => { if (!nav.contains(e.target)) setMenu(false); });
+  navMenu.addEventListener('click', (e) => { if (e.target.closest('a')) setMenu(false); });
+
+  // Desplazamiento suave a cada sección sin pasar por el enrutado del formulario
+  function goTo(id, smooth = true) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const y = id === 'inicio' ? 0 : el.getBoundingClientRect().top + scrollY - NAV_HEIGHT();
+    window.scrollTo({ top: y, behavior: smooth && !reduceMotion ? 'smooth' : 'auto' });
+  }
+  $$('a[data-nav]').forEach((a) => a.addEventListener('click', (e) => {
+    const id = a.getAttribute('href').slice(1);
+    e.preventDefault();
+    history.replaceState(null, '', id === 'inicio' ? location.pathname + location.search : '#' + id);
+    goTo(id);
+  }));
+
+  // Sombra al bajar y resaltado de la sección visible
+  const navLinks = $$('.nav__link[data-sec]');
+  const markActive = () => {
+    nav.classList.toggle('is-scrolled', scrollY > 8);
+    const probe = scrollY + NAV_HEIGHT() + innerHeight * .3;
+    const rub = $('#rubrica');
+    const inRub = probe >= rub.offsetTop && probe < rub.offsetTop + rub.offsetHeight;
+    navLinks.forEach((l) => {
+      const on = (l.dataset.sec === 'rubrica') === inRub;
+      l.classList.toggle('is-active', on);
+      if (on) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current');
+    });
+  };
+  addEventListener('scroll', markActive, { passive: true });
+  addEventListener('resize', markActive);
+  markActive();
+
+  /* ==========================================================
+     ENTRADAS AL HACER SCROLL
+     ========================================================== */
+  const reveals = $$('[data-reveal], #score');
+  if ('IntersectionObserver' in window && !reduceMotion) {
+    document.documentElement.classList.add('js-reveal');
+    const io3 = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      e.target.classList.add('is-in');
+      io3.unobserve(e.target);
+    }), { threshold: .18, rootMargin: '0px 0px -6% 0px' });
+    reveals.forEach((el) => io3.observe(el));
+  } else {
+    reveals.forEach((el) => el.classList.add('is-in'));
+  }
+
   // Enlaces legales todavía sin página
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[data-pending]');
@@ -200,7 +266,7 @@
   const TEMPS = ['20°', '40°', '60°', '80°'];
   const UNITS = ['g', 'ml', 'ud', 'cda', 'cdta', 'pizca'];
   const ALLERGENS = ['Gluten', 'Crustáceos', 'Huevo', 'Pescado', 'Cacahuetes', 'Soja', 'Lácteos', 'Frutos de cáscara', 'Apio', 'Mostaza', 'Sésamo', 'Sulfitos', 'Altramuces', 'Moluscos'];
-  const DRAFT_KEY = 'tapas80:borrador';
+  const DRAFT_KEY = 'miniplatos80:borrador';
   let current = 1;
 
   // Un hueco de error por campo
@@ -307,11 +373,35 @@
     setError($('#videoField'), videoProblem(f));
   });
 
+  // Modalidad: individual o en pareja. El bloque de la pareja solo existe para el envío si se elige pareja.
+  const pairBlock = $('#pairBlock');
+  const pairFields = $('#pairFields');
+  const isPair = () => form.elements.modalidad.value === 'pareja';
+  function updatePair(animate = true) {
+    const on = isPair();
+    pairBlock.classList.toggle('no-anim', !animate);
+    pairBlock.classList.toggle('is-open', on);
+    pairBlock.setAttribute('aria-hidden', String(!on));
+    pairBlock.inert = !on;
+    if (on) pairBlock.removeAttribute('inert'); else pairBlock.setAttribute('inert', '');
+    pairFields.disabled = !on;
+    $('#pairConsent').hidden = !on;
+    if (!on) $$('.field', pairBlock).forEach((f) => setError(f, ''));
+    const hint = $('.step__hint', steps[0]);
+    hint.textContent = on ? 'Para saber quién cocina: tus datos y los de tu pareja.' : 'Para saber quién cocina.';
+  }
+  $$('input[name=modalidad]', form).forEach((r) => r.addEventListener('change', () => {
+    setError($('#modalidadField'), '');
+    updatePair();
+    if (isPair()) setTimeout(() => $('#pareja_nombre').focus({ preventScroll: true }), reduceMotion ? 0 : 350);
+  }));
+
   // Borrador en el dispositivo (solo texto)
   function saveDraft() {
     try {
       const fields = {};
       $$('input:not([type=file]):not([type=checkbox]), select, textarea', form).forEach((el) => {
+        if (el.type === 'radio') { if (el.checked) fields[el.name] = el.value; return; }
         if (el.name && !el.name.startsWith('ing_')) fields[el.name] = el.value;
       });
       const ings = $$('.ing', ingList).map((r) => ({
@@ -326,6 +416,7 @@
     try { d = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch { /* sin borrador */ }
     if (d && d.fields) {
       Object.entries(d.fields).forEach(([k, v]) => { const el = form.elements[k]; if (el && typeof v === 'string') el.value = v; });
+      updatePair(false);
       $$('[data-counter]', form).forEach((i) => i._updCount && i._updCount());
     }
     const ings = d && Array.isArray(d.ings) && d.ings.length ? d.ings : [{}, {}, {}];
@@ -345,6 +436,7 @@
     let first = null;
     $$('.field', step).forEach((f) => {
       if (f.classList.contains('field--group')) return;
+      if (!isPair() && pairBlock.contains(f)) return;
       const el = $('input, select, textarea', f);
       if (!el) return;
       const v = el.value.trim();
@@ -355,6 +447,17 @@
       setError(f, msg);
       if (msg && !first) first = el;
     });
+    if (n === 1) {
+      const noMod = !form.elements.modalidad.value;
+      setError($('#modalidadField'), noMod ? 'Elige si participas solo o en pareja.' : '');
+      if (noMod) first = $('input[name=modalidad]', form); // va arriba del todo: es el primer error
+      const pe = $('#pareja_email');
+      if (isPair() && !$('.field__error', pe.closest('.field')).textContent
+          && pe.value.trim().toLowerCase() === $('#email').value.trim().toLowerCase()) {
+        setError(pe.closest('.field'), 'Tiene que ser un email distinto del tuyo.');
+        if (!first) first = pe;
+      }
+    }
     if (n === 3) {
       const rows = $$('.ing', ingList);
       const filled = rows.filter((r) => $('[name=ing_nombre]', r).value.trim());
@@ -370,8 +473,10 @@
       const badVideo = videoProblem(video.files[0]);
       setError($('#videoField'), badVideo);
       if (badVideo && !first) first = video;
-      const legal = $('#bases').checked && $('#privacidad').checked;
-      setError($('#legalField'), legal ? '' : 'Tienes que aceptar las bases y la política de privacidad.');
+      const legal = $('#bases').checked && $('#privacidad').checked && (!isPair() || $('#pareja_acepta').checked);
+      setError($('#legalField'), legal ? '' : isPair()
+        ? 'Tienes que aceptar las bases y la política de privacidad, y confirmar que tu pareja también las acepta.'
+        : 'Tienes que aceptar las bases y la política de privacidad.');
       if (!legal && !first) first = $('#bases');
     }
     if (first) { first.focus({ preventScroll: true }); first.closest('.field').scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }
@@ -393,6 +498,7 @@
     $$('.thumb:not(.thumb--add)', thumbs).forEach((t) => t.remove());
     $('.thumb--add', thumbs).hidden = false;
     $('#videoLabel').textContent = 'Añadir vídeo';
+    updatePair(false);
   }
 
   function showStep(n, focus = true) {
@@ -417,6 +523,10 @@
     AUN_NO_ABIERTO: 'La inscripción todavía no está abierta.',
     CERRADO: 'El plazo de inscripción ha terminado.',
     EMAIL_REPETIDO: 'Ya hay un plato registrado con este email. Solo se admite uno por persona.',
+    PAREJA_EMAIL_REPETIDO: 'El email de tu pareja ya figura en otra candidatura. Solo se admite un plato por persona.',
+    PAREJA_EMAIL_IGUAL: 'El email de tu pareja tiene que ser distinto del tuyo.',
+    PAREJA_EMAIL_INVALIDO: 'Revisa el email de tu pareja en el paso 1.',
+    PAREJA_INCOMPLETA: 'Faltan datos de tu pareja. Revisa el paso 1.',
     EMAIL_INVALIDO: 'Revisa el email del paso 1.',
     DATOS_INCOMPLETOS: 'Falta algún dato. Revisa los pasos anteriores.',
     FALTA_CONSENTIMIENTO: 'Tienes que aceptar las bases y la política de privacidad.',
@@ -478,6 +588,13 @@
       id,
       nombre: val('nombre'), apellidos: val('apellidos'), email: val('email'), telefono: val('telefono'),
       grado: val('grado'), curso: val('curso'),
+      modalidad: isPair() ? 'pareja' : 'individual',
+      ...(isPair() ? {
+        pareja: {
+          nombre: val('pareja_nombre'), apellidos: val('pareja_apellidos'), email: val('pareja_email'),
+          curso: val('pareja_curso'), grupo: val('pareja_grupo'),
+        },
+      } : {}),
       plato: val('plato'), resumen: val('resumen'), concepto: val('concepto'), elaboracion: val('elaboracion'),
       ingredientes: $$('.ing', ingList)
         .map((r) => ({ n: $('[name=ing_nombre]', r).value.trim(), q: $('[name=ing_cantidad]', r).value.trim(), u: $('[name=ing_unidad]', r).value }))
@@ -485,6 +602,7 @@
       alergenos: $$('.chip-btn[aria-pressed=true]', allergenBox).map((b) => b.textContent),
       foto: fotoPath, fotos: fotosPaths, video: videoPath,
       acepta_bases: $('#bases').checked, acepta_privacidad: $('#privacidad').checked,
+      ...(isPair() ? { pareja_acepta: $('#pareja_acepta').checked } : {}),
     };
     const { data, error } = await sb.rpc('registrar_candidatura', { p: payload });
     if (error) throw new Error((error.message || '').trim());
@@ -502,7 +620,9 @@
       $('#doneTitle').textContent = 'Estás en lista de espera.';
       text.textContent = `Las ${result.max_plazas} plazas están ocupadas. Hemos guardado tu plato y te avisaremos por email si queda una libre.`;
     } else {
-      text.textContent = `Plato n.º ${result.numero} registrado. Guarda este número: es tu referencia en el concurso.`;
+      text.textContent = isPair()
+        ? `Plato n.º ${result.numero} registrado. Guardad este número: es vuestra referencia en el concurso. Os escribiremos a los dos emails.`
+        : `Plato n.º ${result.numero} registrado. Guarda este número: es tu referencia en el concurso.`;
     }
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* nada que borrar */ }
     resetForm();
@@ -550,22 +670,29 @@
         return;
       }
       closed = true;
-      const label = data.aun_no ? 'Abre el 1 de diciembre' : 'Inscripción cerrada';
+      const label = data.aun_no ? 'Abre el 15 de diciembre' : 'Inscripción cerrada';
       t.textContent = label;
       $$('a[href="#registro"]').forEach((a) => {
         a.removeAttribute('href'); a.classList.add('is-disabled'); a.setAttribute('aria-disabled', 'true');
-        a.firstChild.textContent = label;
+        a.firstChild.textContent = a.dataset.short ? (data.aun_no ? 'Abre el 15 dic' : 'Cerrada') : label;
       });
       route();
     }, () => { /* sin conexión: la landing se queda con el texto fijo */ });
   }
 
+  let onFormNow = null;
   function route() {
     const onForm = location.hash === '#registro' && !closed;
     landing.hidden = onForm;
     formView.hidden = !onForm;
     if (onForm) showStep(current === 5 ? 1 : current, false);
-    window.scrollTo(0, 0);
+    const changed = onForm !== onFormNow;
+    onFormNow = onForm;
+    if (!changed) return;
+    const sec = !onForm && location.hash.slice(1);
+    if (sec && document.getElementById(sec)) requestAnimationFrame(() => { goTo(sec, false); markActive(); });
+    else window.scrollTo(0, 0);
+    setMenu(false);
   }
   window.addEventListener('hashchange', route);
   route();

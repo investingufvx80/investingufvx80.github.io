@@ -1,11 +1,11 @@
 """Paso 4: comprime cada modelo y crea su imagen alternativa.
 Uso:  python 4_comprimir.py [slug ...]
-Lee trabajo/glb/<slug>.glb y trabajo/mapas/<slug>.png  ->  escribe ../modelos-tapas/<slug>.glb y <slug>.webp
+Lee trabajo/glb/<slug>.glb y trabajo/mapas/<slug>.png  ->  escribe ../modelos-miniplatos/<slug>.glb y <slug>.webp
 """
 import sys, pathlib, subprocess
 from PIL import Image
 AQUI = pathlib.Path(__file__).resolve().parent
-T = AQUI / "trabajo"; SAL = AQUI.parent / "modelos-tapas"
+T = AQUI / "trabajo"; SAL = AQUI.parent / "modelos-miniplatos"
 SAL.mkdir(exist_ok=True)
 slugs = sys.argv[1:] or sorted(p.stem for p in (T / "glb").glob("*.glb"))
 for slug in slugs:

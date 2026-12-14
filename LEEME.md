@@ -1,4 +1,4 @@
-# Concurso de Tapas UFV × 80 Grados
+# Concurso de Miniplatos UFV × 80 Grados
 
 Web estática: no hay nada que compilar.
 
@@ -8,10 +8,11 @@ Web estática: no hay nada que compilar.
 
 | Archivo | Qué es |
 |---|---|
-| `index.html`, `styles.css`, `app.js`, `art.js` | Landing y formulario |
-| `tapas3d.js`, `modelos-tapas/`, `vendor/three/` | Tapas en 3D de la portada: el programa que las dibuja, los modelos (`.glb`) con su imagen (`.webp`) y la librería Three.js |
+| `index.html`, `styles.css`, `app.js`, `art.js` | Landing (menú, Inicio, Rúbrica de evaluación) y formulario |
+| `assets/logo-80.svg` | Logo de 80 Grados que usa toda la web (menú, portada y pie). Para cambiarlo, sustituye este archivo por otro SVG con el mismo nombre. `assets/favicon.svg` es el icono de la pestaña |
+| `miniplatos3d.js`, `modelos-miniplatos/`, `vendor/three/` | Miniplatos en 3D de la portada: el programa que los dibuja, los modelos (`.glb`) con su imagen (`.webp`) y la librería Three.js |
 | `herramientas-3d/` | Programas para crear los modelos a partir de fotos (no se publican los archivos de trabajo) |
-| `copia-seguridad-2026-11-23/` | La portada tal como estaba antes de poner las tapas en 3D |
+| `copia-seguridad-2026-11-23/` | La portada tal como estaba antes de poner los miniplatos en 3D |
 | `admin.html`, `admin.css`, `admin.js` | Panel de organización |
 | `bases.html`, `privacidad.html`, `legal.css` | Bases del concurso y política de privacidad (borradores: lo resaltado en amarillo está por confirmar) |
 | `config.js` | Conexión con la base de datos |
@@ -21,6 +22,10 @@ Web estática: no hay nada que compilar.
 | `dev-server.mjs` | Servidor local: `node dev-server.mjs` → http://localhost:4173 |
 
 Mientras `config.js` esté vacío, todo funciona en **modo demostración**: el formulario no guarda nada y el panel enseña datos de ejemplo.
+
+## Participación en pareja
+
+El formulario pide elegir **Individual** o **En pareja**. En pareja se guardan también nombre, apellidos, email, curso y grupo de la otra persona (columnas `modalidad` y `pareja` de `candidaturas`). Ningún email puede estar en dos candidaturas activas, ni como titular ni como pareja. Los emails de confirmación y los que se envían desde el panel llegan a las dos personas.
 
 ## Activar el guardado real
 
@@ -57,22 +62,22 @@ Sin este paso las candidaturas se guardan igual; solo falta el email.
 - El plan gratuito de Supabase limita cada archivo a 50 MB. Para vídeos mayores hay que pasar a un plan de pago y subir `file_size_limit` del almacén y `maxVideoMB` de `config.js`.
 - Completa los datos resaltados en amarillo de `bases.html` y `privacidad.html` y quita el aviso de borrador.
 
-## Tapas en 3D de la portada
+## Miniplatos en 3D de la portada
 
-Las figuras que flotan en la portada son tapas de 80 Grados. Cada una tiene dos archivos en `modelos-tapas/`: el modelo 3D (`.glb`) y una imagen (`.webp`) que se ve mientras el modelo se descarga, si falla, si el visitante tiene activado «reducir movimiento» o ahorro de datos, y siempre en las dos tapas desenfocadas del fondo. Añadiendo `?sin3d` a la dirección se ve la portada solo con imágenes.
+Las figuras que flotan en la portada son miniplatos de 80 Grados. Cada uno tiene dos archivos en `modelos-miniplatos/`: el modelo 3D (`.glb`) y una imagen (`.webp`) que se ve mientras el modelo se descarga, si falla, si el visitante tiene activado «reducir movimiento» o ahorro de datos, y siempre en los dos miniplatos desenfocados del fondo. Añadiendo `?sin3d` a la dirección se ve la portada solo con imágenes.
 
-Qué tapa va en cada sitio, su tamaño y su giro están en la lista `SCENE` de `app.js`.
+Qué miniplato va en cada sitio, su tamaño y su giro están en la lista `SCENE` de `app.js`.
 
-Los modelos no son tapas completas por detrás: son relieves hechos a partir de una sola foto, pensados para verse de frente y girar un poco.
+Los modelos no son miniplatos completos por detrás: son relieves hechos a partir de una sola foto, pensados para verse de frente y girar un poco.
 
-### Añadir o cambiar una tapa
+### Añadir o cambiar un miniplato
 
 1. Guarda la foto en `herramientas-3d/trabajo/fotos/` (formato `.jpg`).
-2. Añade una línea en `herramientas-3d/tapas.py` con el nombre de la foto y un nombre corto sin espacios.
-3. Ejecuta `bash herramientas-3d/crear.sh nombre-corto`. Crea `modelos-tapas/nombre-corto.glb` y `.webp`, y dice su proporción (`a`).
-4. En `app.js`, añade la tapa a la lista `TAPAS` con esa proporción y ponla en `SCENE` en el sitio que quieras.
+2. Añade una línea en `herramientas-3d/miniplatos.py` con el nombre de la foto y un nombre corto sin espacios.
+3. Ejecuta `bash herramientas-3d/crear.sh nombre-corto`. Crea `modelos-miniplatos/nombre-corto.glb` y `.webp`, y dice su proporción (`a`).
+4. En `app.js`, añade el miniplato a la lista `MINIPLATOS` con esa proporción y ponlo en `SCENE` en el sitio que quieras.
 5. Sube el número de `V3D` en `app.js` (y el `?v=` de `index.html`) para que los navegadores descarguen la versión nueva.
 
-Si algún día tienes un modelo `.glb` hecho con otra herramienta, basta con guardarlo en `modelos-tapas/` con el mismo nombre: la web lo centra y lo ajusta de tamaño sola.
+Si algún día tienes un modelo `.glb` hecho con otra herramienta, basta con guardarlo en `modelos-miniplatos/` con el mismo nombre: la web lo centra y lo ajusta de tamaño sola.
 
 Las herramientas son gratuitas: rembg (quita el fondo), Depth Anything V2 Small (calcula el relieve), Blender (construye el modelo) y gltf-transform (lo comprime). Necesitan la carpeta `herramientas-3d/trabajo/`, que no se sube a internet.
