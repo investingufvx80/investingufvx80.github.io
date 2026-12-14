@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
 
@@ -24,7 +24,11 @@
 
   <!-- Menú superior. El logo de 80 Grados está en assets/logo-80.svg: sustituir ese archivo lo cambia en toda la web. -->
   <header class="nav" id="nav">
-    <a class="nav__logo" href="#inicio" data-nav aria-label="80 Grados · Inicio"><img src="assets/logo-80.svg" alt="80 Grados" width="90" height="45"></a>
+    <a class="nav__logo" href="#inicio" data-nav aria-label="80 Grados × Investing UFV · Inicio">
+      <img src="assets/logo-80.svg" alt="" width="90" height="45">
+      <span class="brand__x" aria-hidden="true">×</span>
+      <span class="brand__investing" aria-hidden="true"></span>
+    </a>
     <button class="nav__burger" id="navBurger" type="button" aria-expanded="false" aria-controls="navMenu" aria-label="Abrir el menú">
       <span aria-hidden="true"></span><span aria-hidden="true"></span>
     </button>
@@ -484,6 +488,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=6"></script>
 <script src="art.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
