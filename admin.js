@@ -291,8 +291,8 @@
           r.fijado === 'fuera' && EN_PLAZA.includes(r.estado) && h('span', { class: 'pill pill--fuera', title: 'Quitado de la final a mano' }, 'Fuera'))),
       h('button', {
         class: 'row__star', type: 'button', 'aria-pressed': String(isFinal),
-        'aria-label': isFinal ? 'Quitar de finalistas' : 'Marcar como finalista',
-        title: isFinal ? 'Quitar de finalistas' : 'Marcar como finalista',
+        'aria-label': isFinal ? `Quitar «${r.plato}» de finalistas` : `Hacer finalista «${r.plato}»`,
+        title: isFinal ? 'Quitar de finalistas' : 'Hacer finalista',
         disabled: !EN_PLAZA.includes(r.estado) || r.estado === 'ganadora',
         onclick: () => (isFinal ? setFijado(r, 'fuera') : setFijado(r, 'dentro')),
       }, isFinal ? '★' : '☆'));
@@ -349,7 +349,14 @@
      FICHA
      ========================================================== */
   const drawer = $('#drawer');
-  const closeAll = () => { drawer.hidden = true; $('#mailer').hidden = true; state.open = null; };
+  let lastFocus = null;
+  const closeAll = () => {
+    const wasOpen = !drawer.hidden || !$('#mailer').hidden;
+    drawer.hidden = true; $('#mailer').hidden = true; state.open = null;
+    document.documentElement.classList.remove('has-modal');
+    if (wasOpen && lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    lastFocus = null;
+  };
   document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeAll(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
 
@@ -374,7 +381,7 @@
     const actions = [];
     if (r.estado === 'recibida' || isFinal) actions.push(h('button', { class: 'btn btn--sm ' + (isFinal ? 'btn--ghost' : 'btn--primary'), type: 'button', onclick: () => setFijado(r, isFinal ? 'fuera' : 'dentro') }, isFinal ? 'Quitar de finalistas' : 'Hacer finalista'));
     if (r.fijado && EN_PLAZA.includes(r.estado) && r.estado !== 'ganadora') actions.push(h('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: () => setFijado(r, null) }, 'Volver a automático'));
-    if (isFinal && !state.rows.some((x) => x.estado === 'ganadora')) actions.push(h('button', { class: 'btn btn--sm btn--primary', type: 'button', onclick: () => setEstado(r, 'ganadora', 'Marcada como ganadora.') }, 'Marcar como ganadora'));
+    if (isFinal && !state.rows.some((x) => x.estado === 'ganadora')) actions.push(h('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: () => setEstado(r, 'ganadora', 'Marcada como ganadora.') }, 'Marcar como ganadora'));
     if (r.estado === 'ganadora') actions.push(h('button', { class: 'btn btn--sm btn--ghost', type: 'button', onclick: () => setEstado(r, 'finalista', 'Vuelve a finalista.') }, 'Quitar ganadora'));
     if (r.estado === 'lista_espera' || r.estado === 'descartada') {
       const hayPlaza = enPlaza() < state.settings.max_plazas;
@@ -402,43 +409,60 @@
       catch { toast('No se han podido guardar las notas.'); }
     });
 
-    $('#drawerBody').replaceChildren(
-      h('header', { class: 'd-head' },
-        h('div', null,
-          h('h2', { id: 'dTitle' }, r.plato),
-          h('p', null, h('span', { class: 'pill pill--' + r.estado }, ESTADOS[r.estado]), `n.º ${r.numero} · ${fecha(r.creado)}`)),
-        h('button', { class: 'icon-btn', type: 'button', 'data-close': true, 'aria-label': 'Cerrar' }, '×')),
-      sec(null,
-        h('div', { class: 'd-score' },
-          h('strong', null, r._nota == null ? '–' : fmtNota(r._nota)),
-          h('span', null, r._nota == null ? 'Sin nota' : `Nota media · ${r._evals.length} ${r._evals.length === 1 ? 'evaluación' : 'evaluaciones'}`),
-          situacion && h('p', null, situacion)),
-        h('div', { class: 'd-actions' }, ...actions)),
-      sec(null, h('div', { class: 'd-gallery' }, ...[r.foto, ...(r.fotos || [])].map((p) => h('a', { href: state.urls[p] || '#', target: '_blank', rel: 'noopener' }, h('img', { src: state.urls[p] || '', alt: 'Foto del plato' }))))),
+    const nEv = r._evals.length;
+    const persona = r.modalidad === 'pareja' && r.pareja;
+    // Dos columnas en pantallas anchas: a la izquierda el plato, a la derecha la nota y la evaluación
+    const main = [
+      sec(null, h('div', { class: 'd-gallery' }, ...[r.foto, ...(r.fotos || [])].map((p, i) => h('a', { href: state.urls[p] || '#', target: '_blank', rel: 'noopener', title: 'Abrir la foto en grande' }, h('img', { src: state.urls[p] || '', alt: i ? `Foto ${i + 1} del plato` : 'Foto principal del plato' }))))),
       r.video && sec('Vídeo', api.demo ? h('p', { class: 'hint' }, 'En el panel real aquí se reproduce el vídeo del participante.') : h('video', { src: state.urls[r.video] || '', controls: true, preload: 'metadata' })),
       sec(null, h('p', { class: 'd-lead' }, r.resumen)),
       sec('La idea', h('p', null, r.concepto)),
-      sec('Ingredientes', h('table', { class: 'd-ings' }, h('tbody', null, ...(r.ingredientes || []).map((i) => h('tr', null, h('td', null, i.n), h('td', null, `${i.q || ''} ${i.u || ''}`.trim())))))),
+      sec('Ingredientes', (r.ingredientes || []).length
+        ? h('table', { class: 'd-ings' }, h('tbody', null, ...r.ingredientes.map((i) => h('tr', null, h('td', null, i.n), h('td', null, `${i.q || ''} ${i.u || ''}`.trim())))))
+        : h('p', { class: 'hint' }, 'No ha indicado ingredientes.')),
       sec('Elaboración', h('p', null, r.elaboracion)),
       sec('Alérgenos', (r.alergenos || []).length ? h('div', { class: 'd-chips' }, ...r.alergenos.map((a) => h('span', { class: 'pill' }, a))) : h('p', { class: 'hint' }, 'No ha marcado ninguno.')),
-      EN_PLAZA.includes(r.estado) && evalSection(r),
-      sec(r.modalidad === 'pareja' ? 'Participante que inscribe' : 'Participante', h('dl', { class: 'd-facts' },
-        h('dt', null, 'Modalidad'), h('dd', null, r.modalidad === 'pareja' ? 'En pareja' : 'Individual'),
+      sec(persona ? 'Participante que inscribe' : 'Participante', h('dl', { class: 'd-facts' },
+        h('dt', null, 'Modalidad'), h('dd', null, persona ? 'En pareja' : 'Individual'),
         h('dt', null, 'Nombre'), h('dd', null, `${r.nombre} ${r.apellidos}`),
         h('dt', null, 'Email'), h('dd', null, r.email),
         h('dt', null, 'Teléfono'), h('dd', null, r.telefono),
         h('dt', null, 'Estudios'), h('dd', null, `${r.grado} · ${r.curso}`))),
-      r.modalidad === 'pareja' && r.pareja && sec('Su pareja', h('dl', { class: 'd-facts' },
+      persona && sec('Su pareja', h('dl', { class: 'd-facts' },
         h('dt', null, 'Nombre'), h('dd', null, `${r.pareja.nombre} ${r.pareja.apellidos}`),
         h('dt', null, 'Email'), h('dd', null, r.pareja.email),
         h('dt', null, 'Curso'), h('dd', null, r.pareja.curso),
         h('dt', null, 'Grupo'), h('dd', null, r.pareja.grupo))),
+    ];
+    const side = [
+      sec(null,
+        h('div', { class: 'd-score' },
+          h('strong', null, r._nota == null ? '–' : fmtNota(r._nota)),
+          h('span', null, r._nota == null ? 'Sin nota todavía' : `Nota media de ${nEv} ${nEv === 1 ? 'organizador' : 'organizadores'}`),
+          situacion && h('p', null, situacion)),
+        actions.length > 0 && h('div', { class: 'd-actions' }, ...actions)),
+      EN_PLAZA.includes(r.estado) && evalSection(r),
       h('section', { class: 'd-sec d-notes' }, h('h3', null, h('label', { for: 'dNotes' }, 'Notas internas')), notes),
       sec('Emails enviados', mails.length
         ? h('ul', { class: 'd-mails' }, ...mails.map((m) => h('li', null, h('span', null, m.asunto || m.tipo), h('span', { class: m.estado === 'enviado' ? '' : 'bad' }, `${m.estado === 'enviado' ? 'Enviado' : 'Error'} · ${fecha(m.creado)}`))))
-        : h('p', { class: 'hint' }, 'Todavía no se le ha enviado ningún email.')),
+        : h('p', { class: 'hint' }, persona ? 'Todavía no se les ha enviado ningún email.' : 'Todavía no se le ha enviado ningún email.')),
+    ];
+
+    $('#drawerBody').replaceChildren(
+      h('header', { class: 'd-head' },
+        h('div', null,
+          h('h2', { id: 'dTitle' }, r.plato),
+          h('p', null, h('span', { class: 'pill pill--' + r.estado }, ESTADOS[r.estado]), `n.º ${r.numero} · ${fecha(r.creado)}`, persona && h('span', { class: 'pill pill--pareja' }, 'Pareja'))),
+        h('button', { class: 'icon-btn', type: 'button', 'data-close': true, 'aria-label': 'Cerrar' }, '×')),
+      // h() ya descarta los huecos (null/false); replaceChildren los pintaría como texto
+      h('div', { class: 'd-grid' }, h('div', { class: 'd-main' }, ...main), h('div', { class: 'd-side' }, ...side)),
     );
-    drawer.hidden = false;
+    if (drawer.hidden) {
+      lastFocus = document.activeElement;
+      drawer.hidden = false;
+      document.documentElement.classList.add('has-modal');
+      $('.d-head .icon-btn', drawer).focus({ preventScroll: true });
+    }
     if (!keepScroll) $('.drawer__panel', drawer).scrollTop = 0;
   }
 
@@ -555,7 +579,11 @@
   mAudience.addEventListener('change', loadTemplate);
   mSubject.addEventListener('input', refreshMailer);
   mBody.addEventListener('input', refreshMailer);
-  $('#mailBtn').addEventListener('click', () => { closeAll(); mAudience.value = 'finalistas'; loadTemplate(); mailer.hidden = false; });
+  $('#mailBtn').addEventListener('click', () => {
+    closeAll(); lastFocus = $('#mailBtn');
+    mAudience.value = 'finalistas'; loadTemplate(); mailer.hidden = false;
+    document.documentElement.classList.add('has-modal'); mAudience.focus();
+  });
 
   mSend.addEventListener('click', async () => {
     const to = recipients();
