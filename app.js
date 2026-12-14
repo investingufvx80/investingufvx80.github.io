@@ -150,12 +150,12 @@
     const io = new IntersectionObserver((entries) => entries.forEach((e) => {
       if (!e.isIntersecting) return;
       io.unobserve(e.target);
-      const n = +e.target.dataset.count;
-      if (n < 2) return;
+      if (+e.target.dataset.count < 2) return;
       const t0 = performance.now(), dur = 1100;
       const frame = (t) => {
         const p = Math.min((t - t0) / dur, 1);
-        e.target.textContent = Math.max(1, Math.round(n * (1 - Math.pow(1 - p, 3))));
+        const n = +e.target.dataset.count; // puede cambiar a mitad (plazas libres leídas de la base de datos)
+        e.target.textContent = Math.max(Math.min(1, n), Math.round(n * (1 - Math.pow(1 - p, 3))));
         if (p < 1) requestAnimationFrame(frame);
       };
       requestAnimationFrame(frame);
@@ -660,15 +660,31 @@
      ========================================================== */
   // Plazas libres y plazo, leídos de la base de datos
   let closed = false;
+  // Pone las plazas libres en el texto del inicio y en la cifra grande de debajo de los platos
+  function pintarPlazas(data) {
+    const libres = Math.max(0, data.max_plazas - data.ocupadas);
+    if (data.abierto) $('#plazasText').textContent = libres ? `Quedan ${libres} de ${data.max_plazas} plazas` : 'Plazas completas · lista de espera';
+    if (!data.abierto && !data.aun_no) return; // ya cerrada: se queda el «80 plazas» fijo
+    const n = $('#plazasN');
+    n.dataset.count = libres;
+    n.textContent = libres;
+    $('#plazasL').textContent = libres === 1 ? 'plaza libre' : 'plazas libres';
+  }
   if (sb) {
     sb.rpc('estado_concurso').then(({ data }) => {
       if (!data) return;
-      const t = $('#plazasText');
-      const libres = Math.max(0, data.max_plazas - data.ocupadas);
+      pintarPlazas(data);
       if (data.abierto) {
-        t.textContent = libres ? `Quedan ${libres} de ${data.max_plazas} plazas` : 'Plazas completas · lista de espera';
+        // Se vuelve a mirar cada minuto (y al volver a la pestaña) para que la cifra baje sola
+        const refrescar = () => {
+          if (document.hidden) return;
+          sb.rpc('estado_concurso').then(({ data: d }) => { if (d && d.abierto) pintarPlazas(d); }, () => {});
+        };
+        setInterval(refrescar, 60000);
+        document.addEventListener('visibilitychange', refrescar);
         return;
       }
+      const t = $('#plazasText');
       closed = true;
       const label = data.aun_no ? 'Abre el 15 de diciembre' : 'Inscripción cerrada';
       t.textContent = label;
