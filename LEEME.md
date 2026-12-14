@@ -25,7 +25,7 @@ Mientras `config.js` esté vacío, todo funciona en **modo demostración**: el f
 
 ## Participación en pareja
 
-El formulario pide elegir **Individual** o **En pareja**. En pareja se guardan también nombre, apellidos, email, curso y grupo de la otra persona (columnas `modalidad` y `pareja` de `candidaturas`). Ningún email puede estar en dos candidaturas activas, ni como titular ni como pareja. Los emails de confirmación y los que se envían desde el panel llegan a las dos personas.
+El formulario pide elegir **Individual** o **En pareja**. En pareja se guardan también nombre, apellidos, email, estudios y curso de la otra persona (las candidaturas antiguas pueden tener «grupo» en lugar de estudios) (columnas `modalidad` y `pareja` de `candidaturas`). Ningún email puede estar en dos candidaturas activas, ni como titular ni como pareja. Los emails de confirmación y los que se envían desde el panel llegan a las dos personas.
 
 ## Activar el guardado real
 
@@ -89,4 +89,13 @@ Las herramientas son gratuitas: rembg (quita el fondo), Depth Anything V2 Small 
 - Se puede cambiar a mano: **Hacer finalista** (entra sí o sí y sale el peor automático), **Quitar de finalistas** (no entra aunque tenga buena nota) y **Volver a automático**.
 - Antes de enviar el email a los finalistas, pulsa **Fijar los N finalistas** para que una nota tardía no cambie la lista.
 - `admin.html?demo` abre el panel con datos de ejemplo, sin tocar la base de datos.
-- Para dar acceso a otra persona (por ejemplo, 80 Grados): en Supabase, *Authentication → Users → Add user* con su email y contraseña, y después `insert into public.admins (email) values ('su@email');` en el *SQL Editor*.
+- Para dar acceso a otra persona (por ejemplo, 80 Grados): en Supabase, *Authentication → Users → Add user* con su email y contraseña, y después `insert into public.admins (email, nombre) values ('su@email', 'Su nombre');` en el *SQL Editor*. El nombre es el que ven los demás junto a sus notas (si está vacío, sale el email).
+- En la ficha, **‹ ›** o las flechas del teclado pasan al plato anterior o siguiente de la lista que estabas viendo.
+
+## Cambiar una candidatura (hasta el cierre)
+
+- Cada candidatura tiene un enlace personal (`token_edicion`) que llega en el email de confirmación: `https://investingufvx80.github.io/#editar=…`. Abre el formulario con sus datos y permite cambiarlo todo salvo el email, hasta la fecha de cierre de `ajustes`. Las descartadas no se pueden cambiar.
+- Al guardar se llama a `editar_candidatura` y después la función `enviar-email` con `tipo: 'editado'`, que borra los archivos que ya no se usan y avisa por email (como mucho uno cada 15 minutos).
+- Quien pierda el enlace lo pide en *Preguntas frecuentes* con su email (`tipo: 'enlace'`; como mucho uno cada 10 minutos).
+- En el panel, la ficha avisa «Cambiada por el participante el …», y si fue después de tu nota, te lo recuerda.
+
