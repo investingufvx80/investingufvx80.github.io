@@ -443,6 +443,9 @@
     if (on) pairBlock.removeAttribute('inert'); else pairBlock.setAttribute('inert', '');
     pairFields.disabled = !on;
     $('#pairConsent').hidden = !on;
+    $('#realText').textContent = on
+      ? 'Hemos cocinado este plato y las fotos y el vídeo son nuestros: no son de internet ni están creados con IA.'
+      : 'He cocinado este plato y las fotos y el vídeo son míos: no son de internet ni están creados con IA.';
     if (!on) $$('.field', pairBlock).forEach((f) => setError(f, ''));
     const hint = $('.step__hint', steps[0]);
     hint.textContent = on ? 'Para saber quién cocina: tus datos y los de tu pareja.' : 'Para saber quién cocina.';
@@ -573,6 +576,10 @@
         : isPair()
           ? 'Tienes que aceptar las bases y la política de privacidad, y confirmar que tu pareja también las acepta.'
           : 'Tienes que aceptar las bases y la política de privacidad.');
+      // El plato y las fotos tienen que ser reales: se confirma siempre, también al cambiar la candidatura
+      const real = $('#real').checked;
+      if (!real) setError($('#legalField'), legal ? 'Confirma que el plato es real y que las fotos y el vídeo son tuyos.' : 'Marca todas las casillas para continuar.');
+      if (!real && !first) first = $('#real');
       if (!legal && !first) first = $('#bases');
     }
     if (first) { first.focus({ preventScroll: true }); first.closest('.field').scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' }); }

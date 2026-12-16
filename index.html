@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=8">
+  <link rel="stylesheet" href="styles.css?v=9">
 </head>
 <body>
 
@@ -133,7 +133,7 @@
     <ol class="steps__list">
       <li>
         <span class="steps__temp">20°</span>
-        <div><h3>Presenta tu receta</h3><p>Descripción, fotos y un vídeo corto.</p></div>
+        <div><h3>Presenta tu receta</h3><p>Cocínala y envíanos la descripción y fotos hechas por ti. Si añades un vídeo, mejor.</p></div>
       </li>
       <li>
         <span class="steps__temp">40°</span>
@@ -163,7 +163,7 @@
       <li class="timeline__item">
         <span class="timeline__date"><strong>15</strong> dic</span>
         <h3>Abre la inscripción</h3>
-        <p>Registra tu miniplato con fotos y la receta.</p>
+        <p>Registra tu miniplato con la receta y fotos hechas por ti.</p>
       </li>
       <li class="timeline__item">
         <span class="timeline__date"><strong>15</strong> ene</span>
@@ -313,6 +313,10 @@
       <details class="faq__item">
         <summary>¿Puedo presentar más de un plato?</summary>
         <p>No. Cada persona presenta un solo plato, sola o en pareja. Si formas parte de una pareja, no puedes presentar otro plato por tu cuenta.</p>
+      </details>
+      <details class="faq__item">
+        <summary>¿Tengo que cocinar el plato para inscribirme?</summary>
+        <p>Sí. El plato tiene que ser real: lo cocinas tú y las fotos las haces tú. No valen fotos de internet ni imágenes creadas con inteligencia artificial, y una candidatura que las use puede quedar descartada. Si añades un vídeo del plato, mejor.</p>
       </details>
       <details class="faq__item" id="faqEditar">
         <summary>¿Puedo cambiar mi candidatura después de enviarla?</summary>
@@ -499,6 +503,7 @@
       <p class="eyebrow">Paso 4 de 4</p>
       <h2 class="step__title" tabindex="-1">Emplátalo</h2>
       <p class="step__hint">Una buena foto vale más que la receta.</p>
+      <p class="real-note"><strong>Tu plato, cocinado y fotografiado por ti.</strong> No valen fotos de internet ni imágenes creadas con IA.</p>
 
       <div class="field field--group" id="fotoField">
         <label class="photo-plate" id="photoPlate">
@@ -524,14 +529,16 @@
       </div>
 
       <div class="field field--group" id="videoField">
-        <span class="label">Vídeo <span class="opt">· opcional, hasta 50 MB (unos 20–30 s)</span></span>
+        <span class="label">Vídeo <span class="opt">· opcional, pero recomendado</span></span>
         <label class="btn btn--ghost btn--block">
           <input type="file" id="video" name="video" accept="video/*" class="sr-only">
           <span id="videoLabel">Añadir vídeo</span>
         </label>
+        <p class="field__hint">Grábate cocinándolo o enseña el plato terminado. Hasta 50 MB (unos 20–30 s).</p>
       </div>
 
       <div class="field field--group" id="legalField">
+        <label class="check"><input type="checkbox" id="real" name="real"><span id="realText">He cocinado este plato y las fotos y el vídeo son míos: no son de internet ni están creados con IA.</span></label>
         <label class="check" id="basesCheck"><input type="checkbox" id="bases" name="bases"><span>He leído y acepto las <a href="bases.html" target="_blank" rel="noopener">bases del concurso</a>.</span></label>
         <label class="check" id="privCheck"><input type="checkbox" id="privacidad" name="privacidad"><span>Acepto la <a href="privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></label>
         <label class="check" id="pairConsent" hidden><input type="checkbox" id="pareja_acepta" name="pareja_acepta"><span>Mi pareja conoce y acepta las bases y la política de privacidad, y está de acuerdo en participar conmigo.</span></label>
@@ -563,6 +570,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js?v=6"></script>
 <script src="art.js?v=6"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

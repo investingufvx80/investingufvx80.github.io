@@ -929,3 +929,7 @@ input[readonly] { background: var(--paper); color: var(--ink-2); }
 }
 .done__seal[hidden], .check[hidden] { display: none !important; }
 .photo-plate.is-busy, .thumbs.is-busy { opacity: .55; cursor: progress; }
+
+/* Aviso: el plato y las fotos tienen que ser reales */
+.real-note { margin: 0 0 22px; padding: 14px 16px; border-radius: 14px; background: var(--rose); color: var(--ink); font-size: 14px; line-height: 1.5; }
+.real-note strong { display: block; font-weight: 700; }
